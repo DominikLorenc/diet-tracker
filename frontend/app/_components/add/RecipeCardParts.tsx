@@ -25,7 +25,10 @@ export const RecipeCardToggle = ({
     className="flex-1 min-w-0 flex items-center gap-3 min-h-14 py-2 text-left cursor-pointer"
   >
     <span className="flex-1 min-w-0 flex flex-col">
-      <span className="text-[15px] font-bold truncate">{name}</span>
+      {/* Wrap long names instead of cutting them with "…" — the name is what identifies the recipe */}
+      <span className="text-[15px] font-bold leading-snug break-words">
+        {name}
+      </span>
       <span className="font-mono text-[11px]">
         {ingredientCount} skł. · kcal za wybraną porcję
       </span>
