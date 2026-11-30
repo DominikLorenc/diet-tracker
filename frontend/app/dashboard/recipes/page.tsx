@@ -8,13 +8,17 @@ import { apiClient } from "@/app/lib/apiClient";
 import { useUserStore } from "@/store/useUserStore";
 import { useToastStore } from "@/store/useToastStore";
 import { PageHeader, pageClass } from "@/app/_components/ui/PageHeader";
+import { Pagination } from "@/app/_components/ui/Pagination";
 import {
   parseCategoriesParam,
   type RecipeCategory,
   type RecipeCategoryCount,
 } from "@/app/lib/recipeCategories";
 import { RecipeCategoryFilter } from "@/app/_components/recipes/RecipeCategoryFilter";
-import { PortionStepper } from "@/app/_components/add/RecipeCardParts";
+import {
+  PortionStepper,
+  RecipeCardToggle,
+} from "@/app/_components/add/RecipeCardParts";
 import type { MealType } from "@/app/_components/dashboard/DiaryDayView";
 import { MEAL_LABELS, guessMealTypeByHour } from "@/app/lib/mealTypes";
 
@@ -126,12 +130,8 @@ function RecipesContent() {
         }
         if (data) {
           setTotal(data.total);
-          // Page 1 replaces the list, later pages append to it ("show more")
-          setRecipes((prev) =>
-            page === 1
-              ? (data.recipes as Recipe[])
-              : [...prev, ...(data.recipes as Recipe[])],
-          );
+          // Each page replaces the list (classic pagination)
+          setRecipes(data.recipes as Recipe[]);
         }
       } finally {
         if (isCurrent) setIsLoading(false);
@@ -143,7 +143,13 @@ function RecipesContent() {
     };
   }, [page, categoriesParam, showToast]);
 
-  const hasMore = recipes.length < total;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+
+  // Start a new page from its top, not where the user scrolled on the previous one
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0 });
+  };
 
   const setCategoriesInUrl = (categories: RecipeCategory[]) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -221,7 +227,7 @@ function RecipesContent() {
         </p>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-2 items-start">
+      <div className="border-t-2 border-ink">
         {recipes.map((recipe) => (
           <RecipeLabel
             key={recipe.id}
@@ -234,17 +240,14 @@ function RecipesContent() {
         ))}
       </div>
 
-      {hasMore && (
-        <button
-          onClick={() => setPage((p) => p + 1)}
+      <div className="mt-6">
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={goToPage}
           disabled={isLoading}
-          className="mt-6 w-full min-h-12 px-4 border-2 border-ink bg-card text-sm font-extrabold uppercase hover:bg-ink hover:text-paper transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-        >
-          {isLoading
-            ? "Ładowanie…"
-            : `Pokaż więcej (${recipes.length} z ${total})`}
-        </button>
-      )}
+        />
+      </div>
     </div>
   );
 }
@@ -272,6 +275,7 @@ function RecipeLabel({ recipe, canEdit, onAdd }: RecipeLabelProps) {
     guessMealTypeByHour(new Date().getHours()),
   );
   const [adding, setAdding] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   // Everything on the label follows the chosen portion, so what you see is what gets logged
   const totals = recipe.products.reduce(
@@ -298,147 +302,161 @@ function RecipeLabel({ recipe, canEdit, onAdd }: RecipeLabelProps) {
   };
 
   return (
-    <article className="border-2 border-ink bg-card px-3 pt-1.5 pb-3 flex flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="font-display text-[30px] leading-none">{recipe.name}</h2>
+    <article className={`border-b border-ink ${expanded ? "bg-card" : ""}`}>
+      {/* Collapsed list row; the full label below opens on click */}
+      <div className="flex items-center gap-1 px-3">
+        <RecipeCardToggle
+          name={recipe.name}
+          ingredientCount={recipe.products.length}
+          kcal={totals.calories}
+          expanded={expanded}
+          onToggle={() => setExpanded((v) => !v)}
+        />
         {canEdit && (
           <Link
             href={`/dashboard/recipe-builder?id=${recipe.id}`}
-            className="shrink-0 min-h-8 flex items-center text-xs font-extrabold uppercase underline underline-offset-4 hover:text-accent"
+            className="shrink-0 min-h-11 px-2 flex items-center text-xs font-extrabold uppercase underline underline-offset-4 hover:text-accent"
           >
             Edytuj
           </Link>
         )}
       </div>
-      <div className="flex justify-between text-sm pt-1 pb-1 border-b border-ink">
-        <span>
-          {portion === 1
-            ? "Cały przepis"
-            : `${portion.toLocaleString("pl-PL")} porcji`}
-        </span>
-        <span className="font-mono font-semibold">
-          {formatAmount(totals.grams)} g
-        </span>
-      </div>
-      <div className="rule-thick" />
-      <div className="flex justify-between items-end py-1">
-        <span className="font-display text-[26px] leading-none [font-stretch:75%]">
-          Kalorie
-        </span>
-        <span className="font-mono text-4xl font-semibold leading-none tracking-[-0.04em]">
-          {totals.calories.toFixed(0)}
-        </span>
-      </div>
-      <div className="rule-medium" />
-      <div className="grid grid-cols-3 border-b border-ink">
-        {(
-          [
-            ["Białko", totals.protein],
-            ["Węgle", totals.carbs],
-            ["Tłuszcze", totals.fat],
-          ] as const
-        ).map(([label, value], idx) => (
-          <div
-            key={label}
-            className={`py-1.5 flex flex-col ${idx > 0 ? "border-l border-ink pl-2" : ""}`}
-          >
-            <span className="text-xs font-extrabold">{label}</span>
-            <span className="font-mono text-sm">{formatAmount(value)} g</span>
+
+      {expanded && (
+        <div className="px-3 pb-3 flex flex-col">
+          <div className="flex justify-between text-sm pt-1 pb-1 border-b border-ink">
+            <span>
+              {portion === 1
+                ? "Cały przepis"
+                : `${portion.toLocaleString("pl-PL")} porcji`}
+            </span>
+            <span className="font-mono font-semibold">
+              {formatAmount(totals.grams)} g
+            </span>
           </div>
-        ))}
-      </div>
-
-      <h3 className="mt-4 text-xs font-extrabold uppercase border-b-[5px] border-ink pb-0.5">
-        Składniki
-      </h3>
-      <ul>
-        {recipe.products.map((item) => {
-          const m = productMacros(item, portion);
-          return (
-            <li
-              key={item.productId}
-              className="flex items-baseline gap-3 py-2 border-b border-ink"
-            >
-              <span className="flex-1 min-w-0 flex flex-col">
-                <span className="text-[15px] font-bold">
-                  {item.product.name}
-                </span>
-                <span className="font-mono text-[11px]">
-                  {formatAmount(parseFloat(item.quantity) * portion, 2)} g · B{" "}
-                  {m.protein.toFixed(0)} · W {m.carbs.toFixed(0)} · T{" "}
-                  {m.fat.toFixed(0)}
-                </span>
-              </span>
-              <span className="font-mono text-[15px] font-semibold">
-                {m.calories.toFixed(0)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-
-      {recipe.steps.length > 0 && (
-        <>
-          <h3 className="mt-4 text-xs font-extrabold uppercase border-b-[5px] border-ink pb-0.5">
-            Jak to zrobić
-          </h3>
-          <ol className="flex flex-col">
-            {recipe.steps.map((step, index) => (
-              <li
-                key={index}
-                className="flex gap-3 py-2 border-b border-ink text-sm"
+          <div className="rule-thick" />
+          <div className="flex justify-between items-end py-1">
+            <span className="font-display text-[26px] leading-none [font-stretch:75%]">
+              Kalorie
+            </span>
+            <span className="font-mono text-4xl font-semibold leading-none tracking-[-0.04em]">
+              {totals.calories.toFixed(0)}
+            </span>
+          </div>
+          <div className="rule-medium" />
+          <div className="grid grid-cols-3 border-b border-ink">
+            {(
+              [
+                ["Białko", totals.protein],
+                ["Węgle", totals.carbs],
+                ["Tłuszcze", totals.fat],
+              ] as const
+            ).map(([label, value], idx) => (
+              <div
+                key={label}
+                className={`py-1.5 flex flex-col ${idx > 0 ? "border-l border-ink pl-2" : ""}`}
               >
-                <span className="font-mono text-xs font-semibold pt-0.5">
-                  {String(index + 1).padStart(2, "0")}
+                <span className="text-xs font-extrabold">{label}</span>
+                <span className="font-mono text-sm">
+                  {formatAmount(value)} g
                 </span>
-                <span>{step}</span>
-              </li>
+              </div>
             ))}
-          </ol>
-        </>
-      )}
+          </div>
 
-      <div className="mt-4 flex flex-col gap-2">
-        <PortionStepper portion={portion} onPortionChange={setPortion} />
+          <h3 className="mt-4 text-xs font-extrabold uppercase border-b-[5px] border-ink pb-0.5">
+            Składniki
+          </h3>
+          <ul>
+            {recipe.products.map((item) => {
+              const m = productMacros(item, portion);
+              return (
+                <li
+                  key={item.productId}
+                  className="flex items-baseline gap-3 py-2 border-b border-ink"
+                >
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="text-[15px] font-bold">
+                      {item.product.name}
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      {formatAmount(parseFloat(item.quantity) * portion, 2)} g ·
+                      B {m.protein.toFixed(0)} · W {m.carbs.toFixed(0)} · T{" "}
+                      {m.fat.toFixed(0)}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[15px] font-semibold">
+                    {m.calories.toFixed(0)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
 
-        <div
-          role="radiogroup"
-          aria-label="Posiłek"
-          className="grid grid-cols-4 gap-1.5"
-        >
-          {(Object.keys(MEAL_LABELS) as MealType[]).map((value) => {
-            const isSelected = mealType === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                onClick={() => setMealType(value)}
-                className={`min-w-0 px-1 py-1.5 border-2 border-ink text-[11px] sm:text-xs uppercase truncate cursor-pointer transition-colors ${
-                  isSelected
-                    ? "bg-ink text-paper font-extrabold"
-                    : "font-semibold hover:bg-ink hover:text-paper"
-                }`}
-              >
-                {MEAL_LABELS[value]}
-              </button>
-            );
-          })}
+          {recipe.steps.length > 0 && (
+            <>
+              <h3 className="mt-4 text-xs font-extrabold uppercase border-b-[5px] border-ink pb-0.5">
+                Jak to zrobić
+              </h3>
+              <ol className="flex flex-col">
+                {recipe.steps.map((step, index) => (
+                  <li
+                    key={index}
+                    className="flex gap-3 py-2 border-b border-ink text-sm"
+                  >
+                    <span className="font-mono text-xs font-semibold pt-0.5">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+
+          <div className="mt-4 flex flex-col gap-2">
+            <PortionStepper portion={portion} onPortionChange={setPortion} />
+
+            <div
+              role="radiogroup"
+              aria-label="Posiłek"
+              className="grid grid-cols-4 gap-1.5"
+            >
+              {(Object.keys(MEAL_LABELS) as MealType[]).map((value) => {
+                const isSelected = mealType === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => setMealType(value)}
+                    className={`min-w-0 px-1 py-1.5 border-2 border-ink text-[11px] sm:text-xs uppercase truncate cursor-pointer transition-colors ${
+                      isSelected
+                        ? "bg-ink text-paper font-extrabold"
+                        : "font-semibold hover:bg-ink hover:text-paper"
+                    }`}
+                  >
+                    {MEAL_LABELS[value]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={adding}
+              className="flex items-center justify-between min-h-12 px-4 bg-ink text-paper text-sm font-extrabold uppercase hover:bg-accent transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <span>{adding ? "Dodaję…" : "Dodaj na dziś"}</span>
+              <span className="font-mono font-semibold">
+                {totals.calories.toFixed(0)} kcal
+              </span>
+            </button>
+          </div>
         </div>
-
-        <button
-          type="button"
-          onClick={handleAdd}
-          disabled={adding}
-          className="flex items-center justify-between min-h-12 px-4 bg-ink text-paper text-sm font-extrabold uppercase hover:bg-accent transition-colors cursor-pointer disabled:opacity-60"
-        >
-          <span>{adding ? "Dodaję…" : "Dodaj na dziś"}</span>
-          <span className="font-mono font-semibold">
-            {totals.calories.toFixed(0)} kcal
-          </span>
-        </button>
-      </div>
+      )}
     </article>
   );
 }
