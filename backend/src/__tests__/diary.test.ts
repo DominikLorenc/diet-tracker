@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
     addDiaryService,
     getDiaryServiceByDate,
+    getDiarySummaryByDate,
     deleteDiaryService,
     updateDiaryItemQuantity,
 } from '../services/diaryService';
@@ -153,6 +154,7 @@ describe('GET /api/v1/diary', () => {
                 date: new Date(),
                 userId,
                 createdAt: new Date(),
+                items: [],
             },
         ]);
         const res = await request(app)
@@ -163,6 +165,53 @@ describe('GET /api/v1/diary', () => {
 
     it('should return 401 when user is not logged in', async () => {
         const res = await request(app).get('/api/v1/diary');
+        expect(res.status).toBe(401);
+    });
+});
+
+describe('GET /api/v1/diary/summary', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it('should return 200 with eaten and planned totals', async () => {
+        const eaten = { calories: 1500, protein: 100, carbs: 150, fat: 50 };
+        const planned = { calories: 600, protein: 40, carbs: 60, fat: 20 };
+        vi.mocked(getDiarySummaryByDate).mockResolvedValue({ eaten, planned });
+
+        const res = await request(app)
+            .get('/api/v1/diary/summary?date=2026-11-30')
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual(expect.objectContaining({ date: '2026-11-30', eaten, planned }));
+    });
+
+    it('should use the user id from the token, not from the query', async () => {
+        vi.mocked(getDiarySummaryByDate).mockResolvedValue({
+            eaten: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+            planned: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+        });
+
+        await request(app)
+            .get(`/api/v1/diary/summary?date=2026-11-30&userId=${userId}`)
+            .set('Cookie', ['token=' + token]);
+
+        expect(getDiarySummaryByDate).toHaveBeenCalledWith(expect.any(Date), tokenUserId);
+    });
+
+    it('should return 400 for an invalid date', async () => {
+        const res = await request(app)
+            .get('/api/v1/diary/summary?date=not-a-date')
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(400);
+        expect(getDiarySummaryByDate).not.toHaveBeenCalled();
+    });
+
+    it('should return 401 when user is not logged in', async () => {
+        const res = await request(app).get('/api/v1/diary/summary?date=2026-11-30');
+
         expect(res.status).toBe(401);
     });
 });

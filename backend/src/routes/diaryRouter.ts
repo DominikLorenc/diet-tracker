@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
     createDiaryEntry,
     getDiary,
+    getDiarySummary,
     deleteDiaryEntry,
     deleteDiaryItem,
     toggleEatenItem,
@@ -15,6 +16,7 @@ router.use(authMiddleware);
 
 router.post('/', createDiaryEntry);
 router.get('/', getDiary);
+router.get('/summary', getDiarySummary);
 router.patch('/:id/eaten', toggleEatenItem);
 router.patch('/:id/quantity', updateQuantityItem);
 router.delete('/:id', deleteDiaryEntry);

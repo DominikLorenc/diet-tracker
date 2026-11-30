@@ -4,6 +4,7 @@ import {
     deleteDiaryItemProductService,
     deleteDiaryService,
     getDiaryServiceByDate,
+    getDiarySummaryByDate,
     updateDiaryEntry,
     updateDiaryItemQuantity,
 } from '../services/diaryService';
@@ -69,6 +70,32 @@ export const getDiary = async (req: Request, res: Response, next: NextFunction) 
         const diaryEntries = await getDiaryServiceByDate(searchDate.data.date, userId);
 
         res.status(200).json({ message: 'Diary entries', diaryEntries });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getDiarySummary = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            res.status(401).json({ message: 'Unauthorized' });
+            return;
+        }
+
+        const searchDate = dateDiarySchema.safeParse({ date: req.query.date });
+        if (!searchDate.success) {
+            sendValidationError(res, searchDate.error);
+            return;
+        }
+
+        const summary = await getDiarySummaryByDate(searchDate.data.date, userId);
+
+        res.status(200).json({
+            message: 'Diary summary',
+            date: searchDate.data.date.toISOString().slice(0, 10),
+            ...summary,
+        });
     } catch (error) {
         next(error);
     }

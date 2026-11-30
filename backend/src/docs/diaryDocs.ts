@@ -121,6 +121,41 @@ registry.registerPath({
     },
 });
 
+const macroTotalsSchema = z.object({
+    calories: z.number(),
+    protein: z.number(),
+    carbs: z.number(),
+    fat: z.number(),
+});
+
+registry.registerPath({
+    method: 'get',
+    path: '/diary/summary',
+    tags: ['Diary'],
+    summary: 'Get daily macro totals: eaten items vs. planned (not yet eaten) items',
+    security: [{ cookieAuth: [] }],
+    request: {
+        query: z.object({ date: z.string() }),
+    },
+    responses: {
+        200: {
+            description: 'Diary summary for the given day',
+            content: {
+                'application/json': {
+                    schema: z.object({
+                        message: z.string(),
+                        date: z.string(),
+                        eaten: macroTotalsSchema,
+                        planned: macroTotalsSchema,
+                    }),
+                },
+            },
+        },
+        400: { description: 'Invalid date', content: errorContent },
+        401: { description: 'Unauthorized', content: errorContent },
+    },
+});
+
 registry.registerPath({
     method: 'delete',
     path: '/diary/{id}',

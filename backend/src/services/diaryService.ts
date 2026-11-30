@@ -1,4 +1,4 @@
-import { Prisma, DiaryEntry, DiaryEntryItem, MealType } from '../generated/prisma';
+import { Prisma, DiaryEntry, DiaryEntryItem, MealType, Product } from '../generated/prisma';
 import prisma from '../lib/prisma';
 import { AppError } from '../utils/AppError';
 import { toDecimalSafe } from '../utils/toDecimalSafe';
@@ -89,7 +89,111 @@ export const addDiaryService = async (entry: AddDiaryEntryInput): Promise<DiaryE
     return newDiaryEntry;
 };
 
-export const getDiaryServiceByDate = async (date: Date, userId: string): Promise<DiaryEntry[]> => {
+// Relations needed to compute macros for every item of a diary entry.
+const diaryEntryInclude = {
+    items: {
+        include: {
+            recipe: { include: { products: { include: { product: true } } } },
+            userRecipe: { include: { userRecipeIngredients: { include: { product: true } } } },
+            product: true,
+        },
+    },
+} satisfies Prisma.DiaryEntryInclude;
+
+type DiaryEntryWithItems = Prisma.DiaryEntryGetPayload<{ include: typeof diaryEntryInclude }>;
+
+export type Macros = {
+    calories: Prisma.Decimal;
+    protein: Prisma.Decimal;
+    carbs: Prisma.Decimal;
+    fat: Prisma.Decimal;
+};
+
+export type MacroTotals = { calories: number; protein: number; carbs: number; fat: number };
+
+export type DiarySummary = { eaten: MacroTotals; planned: MacroTotals };
+
+type MacroSource = Pick<Product, 'calories' | 'protein' | 'carbs' | 'fat'>;
+type Ingredient = { quantity: Prisma.Decimal; product: MacroSource };
+
+// Only the fields needed to compute macros — a full diary item from Prisma fits this shape.
+export type MacroItem = {
+    quantity: Prisma.Decimal;
+    isEaten: boolean;
+    product: MacroSource | null;
+    recipe: { products: Ingredient[] } | null;
+    userRecipe: { userRecipeIngredients: Ingredient[] } | null;
+};
+
+const zeroMacros = (): Macros => ({
+    calories: new Prisma.Decimal(0),
+    protein: new Prisma.Decimal(0),
+    carbs: new Prisma.Decimal(0),
+    fat: new Prisma.Decimal(0),
+});
+
+export const addMacros = (a: Macros, b: Macros): Macros => ({
+    calories: a.calories.plus(b.calories),
+    protein: a.protein.plus(b.protein),
+    carbs: a.carbs.plus(b.carbs),
+    fat: a.fat.plus(b.fat),
+});
+
+const scaleMacros = (macros: Macros, factor: Prisma.Decimal): Macros => ({
+    calories: macros.calories.mul(factor),
+    protein: macros.protein.mul(factor),
+    carbs: macros.carbs.mul(factor),
+    fat: macros.fat.mul(factor),
+});
+
+// Product values are stored per 100 g.
+const productMacros = (product: MacroSource, grams: Prisma.Decimal): Macros =>
+    scaleMacros(
+        { calories: product.calories, protein: product.protein, carbs: product.carbs, fat: product.fat },
+        grams.div(100),
+    );
+
+// A recipe's macros are the sum of its ingredients, scaled to the portion the user logged.
+const recipeMacros = (ingredients: Ingredient[], portionGrams: Prisma.Decimal): Macros => {
+    const wholeRecipe = ingredients.reduce(
+        (sum, ingredient) => addMacros(sum, productMacros(ingredient.product, ingredient.quantity)),
+        zeroMacros(),
+    );
+    const totalGrams = ingredients.reduce((sum, ingredient) => sum.plus(ingredient.quantity), new Prisma.Decimal(0));
+
+    if (totalGrams.isZero()) return zeroMacros();
+    return scaleMacros(wholeRecipe, portionGrams.div(totalGrams));
+};
+
+export const calculateItemMacros = (item: MacroItem): Macros => {
+    if (item.recipe) return recipeMacros(item.recipe.products, item.quantity);
+    if (item.userRecipe) return recipeMacros(item.userRecipe.userRecipeIngredients, item.quantity);
+    if (item.product) return productMacros(item.product, item.quantity);
+    return zeroMacros();
+};
+
+const sumItemsMacros = (items: MacroItem[]): Macros =>
+    items.reduce((sum, item) => addMacros(sum, calculateItemMacros(item)), zeroMacros());
+
+// Decimal -> number happens only here, at the edge, rounded to 1 decimal place.
+const toMacroTotals = (macros: Macros): MacroTotals => ({
+    calories: macros.calories.toDecimalPlaces(1).toNumber(),
+    protein: macros.protein.toDecimalPlaces(1).toNumber(),
+    carbs: macros.carbs.toDecimalPlaces(1).toNumber(),
+    fat: macros.fat.toDecimalPlaces(1).toNumber(),
+});
+
+export const summarizeDiaryItems = (items: MacroItem[]): DiarySummary => ({
+    eaten: toMacroTotals(sumItemsMacros(items.filter((item) => item.isEaten))),
+    planned: toMacroTotals(sumItemsMacros(items.filter((item) => !item.isEaten))),
+});
+
+export const getDiarySummaryByDate = async (date: Date, userId: string): Promise<DiarySummary> => {
+    const diaryEntries = await getDiaryServiceByDate(date, userId);
+    return summarizeDiaryItems(diaryEntries.flatMap((entry) => entry.items));
+};
+
+export const getDiaryServiceByDate = async (date: Date, userId: string): Promise<DiaryEntryWithItems[]> => {
     const startOfDay = new Date(date);
     startOfDay.setUTCHours(0, 0, 0, 0);
 
@@ -104,31 +208,7 @@ export const getDiaryServiceByDate = async (date: Date, userId: string): Promise
                 lte: endOfDay,
             },
         },
-        include: {
-            items: {
-                include: {
-                    recipe: {
-                        include: {
-                            products: {
-                                include: {
-                                    product: true,
-                                },
-                            },
-                        },
-                    },
-                    userRecipe: {
-                        include: {
-                            userRecipeIngredients: {
-                                include: {
-                                    product: true,
-                                },
-                            },
-                        },
-                    },
-                    product: true,
-                },
-            },
-        },
+        include: diaryEntryInclude,
     });
     return diaryEntries;
 };
