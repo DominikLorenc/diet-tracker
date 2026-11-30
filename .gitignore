@@ -56,3 +56,6 @@ Images
 test.pen
 # Respo recipe data (local source files, not for the repo)
 respo-*.json
+
+# MCP server build output
+mcp/dist/
