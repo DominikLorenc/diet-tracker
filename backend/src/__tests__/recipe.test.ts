@@ -12,6 +12,7 @@ import app from '../app';
 import { AppError } from '../utils/AppError';
 import jwt from 'jsonwebtoken';
 import { Decimal } from '../generated/prisma/runtime/client';
+import { RECIPE_NAME_MAX_LENGTH } from '../schemas/recipeSchema';
 
 process.env.JWT_SECRET = 'test-secret';
 
@@ -83,6 +84,35 @@ describe('POST /api/v1/recipes', () => {
             .set('Cookie', ['token=' + token]);
         expect(res.status).toBe(400);
         expect(createRecipeService).not.toHaveBeenCalled();
+    });
+
+    // Regression: a recipe with an empty name was saved and showed up as a blank row
+    it.each([
+        ['empty', ''],
+        ['whitespace only', '   '],
+        ['too long', 'a'.repeat(RECIPE_NAME_MAX_LENGTH + 1)],
+    ])('should return 400 when the name is %s', async (_case, name) => {
+        const res = await request(app)
+            .post('/api/v1/recipes')
+            .send({ ...recipe, name })
+            .set('Cookie', ['token=' + token]);
+        expect(res.status).toBe(400);
+        expect(createRecipeService).not.toHaveBeenCalled();
+    });
+
+    it('should save the name without surrounding whitespace', async () => {
+        vi.mocked(createRecipeService).mockResolvedValue({
+            id: '1',
+            name: recipeName,
+            createdAt: new Date(),
+            steps: [],
+            categories: [],
+        });
+        await request(app)
+            .post('/api/v1/recipes')
+            .send({ ...recipe, name: `  ${recipeName}  ` })
+            .set('Cookie', ['token=' + token]);
+        expect(vi.mocked(createRecipeService).mock.calls[0][0].name).toBe(recipeName);
     });
 
     it('should return 401 when user is not logged in', async () => {

@@ -5,7 +5,12 @@ import {
 } from "@/app/lib/recipeCategories";
 
 export const recipeFormSchema = z.object({
-  name: z.string().trim().min(1, "Nazwa przepisu jest wymagana"),
+  // Same rules as the backend recipeNameSchema (trim, 1–200 chars)
+  name: z
+    .string()
+    .trim()
+    .min(1, "Nazwa przepisu jest wymagana")
+    .max(200, "Nazwa może mieć najwyżej 200 znaków"),
   products: z
     .array(
       z.object({

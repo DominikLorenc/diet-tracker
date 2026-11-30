@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registry } from '../swagger';
+import { recipeNameSchema } from './recipeSchema';
 
 const passwordSchema = z
     .string({
@@ -54,7 +55,7 @@ export const updateImageUrlSchema = z.object({
 });
 
 export const createUserRecipeSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
+    name: recipeNameSchema,
     products: z.array(
         z.object({
             productId: z.uuid(),
@@ -65,7 +66,7 @@ export const createUserRecipeSchema = z.object({
 });
 
 export const updateUserRecipeSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
+    name: recipeNameSchema,
     products: z.array(
         z.object({
             productId: z.uuid(),

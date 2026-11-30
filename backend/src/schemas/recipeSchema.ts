@@ -2,10 +2,18 @@ import { z } from 'zod';
 import { registry } from '../swagger';
 import { RecipeCategory } from '../generated/prisma';
 
+// trim() runs first, so "   " becomes "" and is rejected by min(1)
+export const RECIPE_NAME_MAX_LENGTH = 200;
+export const recipeNameSchema = z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    .max(RECIPE_NAME_MAX_LENGTH, `Name must be at most ${RECIPE_NAME_MAX_LENGTH} characters`);
+
 export const recipeSchema = registry.register(
     'Recipe',
     z.object({
-        name: z.string(),
+        name: recipeNameSchema,
         products: z.array(
             z.object({
                 productId: z.uuid(),
