@@ -199,7 +199,11 @@ function AddPageContent() {
       </div>
 
       {currentTab !== "new" && (
-        <div {...searchAreaProps}>
+        <div
+          {...searchAreaProps}
+          // Tall enough to scroll the search bar to the top even with few results
+          className={`scroll-mt-3 ${isHeaderCollapsed ? "max-sm:min-h-dvh" : ""}`}
+        >
           {currentTab === "products" && (
             <ProductSearch
               onGoToNewProduct={isAdmin ? () => setTab("new") : undefined}

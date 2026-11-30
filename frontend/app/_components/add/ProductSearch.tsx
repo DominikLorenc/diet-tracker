@@ -6,10 +6,11 @@ import {
   Dispatch,
   SetStateAction,
   useEffect,
+  useEffectEvent,
   useState,
   useSyncExternalStore,
 } from "react";
-import { useForm, SubmitHandler } from "react-hook-form";
+import { useForm, useWatch, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSearchParams } from "next/navigation";
@@ -59,6 +60,18 @@ type Props = {
   setNewlyCreatedProduct?: Dispatch<SetStateAction<Product | null>>;
 };
 
+// Live search waits until the user pauses typing, so one word = one request
+const LIVE_SEARCH_DEBOUNCE_MS = 300;
+// A single letter matches half the catalog — not worth a request
+const LIVE_SEARCH_MIN_LENGTH = 2;
+
+const fetchProducts = async (search: string) => {
+  const { data, error } = await apiClient.GET("/products/search", {
+    params: { query: { search } },
+  });
+  return error || !data ? null : data.products.map(parseProduct);
+};
+
 // Camera capability never changes at runtime, so there is nothing to subscribe
 // to — a stable no-op keeps React from re-subscribing on every render.
 const subscribeNoop = () => () => {};
@@ -95,12 +108,14 @@ export const ProductSearch = ({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<SearchInputs>({
     resolver: zodResolver(searchSchema),
     mode: "onSubmit",
     reValidateMode: "onSubmit",
   });
+  const liveQuery = (useWatch({ control, name: "search" }) ?? "").trim();
 
   useEffect(() => {
     const load = async () => {
@@ -129,7 +144,9 @@ export const ProductSearch = ({
   const displayedProducts = newlyCreatedProduct
     ? [newlyCreatedProduct]
     : searchResults;
-  const hasSearched = hasSearchedState || !!newlyCreatedProduct;
+  // Clearing the input brings back "recent" and "favorites" without extra state
+  const hasSearched =
+    (hasSearchedState && liveQuery !== "") || !!newlyCreatedProduct;
   const expandedProductId = newlyCreatedProduct?.id ?? expandedProductIdState;
 
   const favoriteIds = new Set(favoriteProducts.map((f) => f.productId));
@@ -170,19 +187,52 @@ export const ProductSearch = ({
     }
   };
 
-  const onSubmit: SubmitHandler<SearchInputs> = async ({ search }) => {
-    setIsSearching(true);
+  const showResults = (products: Product[]) => {
+    setNewlyCreatedProduct?.(null);
+    setSearchResults(products);
+    setHasSearched(true);
+  };
 
-    const { data, error } = await apiClient.GET("/products/search", {
-      params: { query: { search } },
-    });
+  // Effect Event: always sees the latest props/state, but isn't a dependency,
+  // so the effect below re-runs only when the query changes
+  const onLiveResults = useEffectEvent((products: Product[]) =>
+    showResults(products),
+  );
+
+  useEffect(() => {
+    if (liveQuery.length < LIVE_SEARCH_MIN_LENGTH) return;
+
+    // Responses can arrive out of order ("ja" after "jajko"), so a response
+    // for a query the user has already typed past must be ignored.
+    let isStale = false;
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      const products = await fetchProducts(liveQuery);
+      setIsSearching(false);
+      if (isStale) return;
+      // Live search stays quiet on errors — the user is still typing,
+      // and an explicit submit will show the toast.
+      if (products) onLiveResults(products);
+    }, LIVE_SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      isStale = true;
+      clearTimeout(timer);
+    };
+  }, [liveQuery]);
+
+  const onSubmit: SubmitHandler<SearchInputs> = async ({ search }) => {
+    // Results are already live — submitting mostly means "hide the keyboard"
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setIsSearching(true);
+    const products = await fetchProducts(search.trim());
     setIsSearching(false);
-    if (error) {
+    if (products) {
+      showResults(products);
+    } else {
       showToast("error", "Błąd wyszukiwania", "Spróbuj ponownie");
-    } else if (data) {
-      setNewlyCreatedProduct?.(null);
-      setSearchResults(data.products.map(parseProduct));
-      setHasSearched(true);
     }
   };
 

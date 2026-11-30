@@ -5,6 +5,22 @@ import { FocusEvent, useEffect, useRef, useState } from "react";
 const isTextInput = (element: EventTarget | null) =>
   element instanceof HTMLInputElement && element.type === "text";
 
+// Matches Tailwind's `sm` breakpoint — below it there's an on-screen keyboard
+const MOBILE_QUERY = "(max-width: 639px)";
+
+// Pin the container's top edge (the search bar) to the top of the screen,
+// so everything between it and the keyboard is results.
+const scrollToTopOnMobile = (element: HTMLElement | null) => {
+  if (!element || !window.matchMedia(MOBILE_QUERY).matches) return;
+  // Two frames: first lets React apply the collapsed header, second scrolls
+  // against the new layout
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      element.scrollIntoView({ block: "start", behavior: "smooth" }),
+    ),
+  );
+};
+
 /**
  * Collapses a page header while the user types into a text input inside the
  * returned container, so the on-screen keyboard doesn't leave room only for
@@ -37,7 +53,9 @@ export function useCollapseOnSearchFocus() {
   }, [isCollapsed]);
 
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
-    if (isTextInput(event.target)) setIsCollapsed(true);
+    if (!isTextInput(event.target)) return;
+    setIsCollapsed(true);
+    scrollToTopOnMobile(containerRef.current);
   };
 
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
