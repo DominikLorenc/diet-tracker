@@ -4,13 +4,14 @@ import { Suspense, useEffect, useState } from "react";
 import { pageClass } from "@/app/_components/ui/PageHeader";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import { ProductSearch } from "@/app/_components/add/ProductSearch";
 import { RecipeSearch } from "@/app/_components/add/RecipeSearch";
 import { ProductForm } from "@/app/_components/shared/ProductForm";
 import { useUserStore } from "@/store/useUserStore";
 import { parseLocalDate, todayLocal } from "@/utils/date";
 import { MEAL_LABELS, guessMealTypeByHour } from "@/app/lib/mealTypes";
+import { useCollapseOnSearchFocus } from "@/app/_components/add/useCollapseOnSearchFocus";
 
 type Tab = "products" | "recipes" | "new";
 
@@ -42,6 +43,13 @@ function AddPageContent() {
   const date = searchParams.get("date") ?? "";
   const [newlyCreatedProduct, setNewlyCreatedProduct] =
     useState<Product | null>(null);
+  const {
+    isCollapsed: isHeaderCollapsed,
+    expand: expandHeader,
+    containerProps: searchAreaProps,
+  } = useCollapseOnSearchFocus();
+  // Only mobile has an on-screen keyboard eating half the viewport
+  const hideOnMobileWhenCollapsed = isHeaderCollapsed ? "max-sm:hidden" : "";
 
   // Child searches read mealType/date straight from the URL, so missing params
   // must be filled in the URL itself, not just in local state.
@@ -91,7 +99,7 @@ function AddPageContent() {
   return (
     <div className={pageClass("narrow")}>
       {/* ── Header ── */}
-      <div className="flex items-center gap-2.5">
+      <div className={`flex items-center gap-2.5 ${hideOnMobileWhenCollapsed}`}>
         <Link
           href="/dashboard"
           aria-label="Wróć do dziennika"
@@ -104,7 +112,32 @@ function AddPageContent() {
         </h1>
       </div>
 
-      <div className="flex flex-col gap-2 border-y-2 border-ink py-2">
+      {/* Compact summary shown instead of the full header while searching on mobile */}
+      {isHeaderCollapsed && (
+        <button
+          type="button"
+          onClick={expandHeader}
+          aria-label="Pokaż wybór posiłku"
+          className="sm:hidden flex items-center justify-between gap-3 border-y-2 border-ink py-2 text-left cursor-pointer"
+        >
+          <span className="text-sm font-extrabold uppercase truncate">
+            Do: {MEAL_LABELS[mealType as keyof typeof MEAL_LABELS] ?? ""}
+          </span>
+          <span className="flex items-center gap-1 font-mono text-xs uppercase shrink-0">
+            {formattedDate}
+            <ChevronDown
+              size={14}
+              strokeWidth={2.5}
+              strokeLinecap="square"
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+      )}
+
+      <div
+        className={`flex flex-col gap-2 border-y-2 border-ink py-2 ${hideOnMobileWhenCollapsed}`}
+      >
         <div className="flex items-baseline justify-between gap-3">
           <span
             id="meal-picker-label"
@@ -165,16 +198,19 @@ function AddPageContent() {
         ))}
       </div>
 
-      {currentTab === "products" && (
-        <ProductSearch
-          onGoToNewProduct={isAdmin ? () => setTab("new") : undefined}
-          newlyCreatedProduct={newlyCreatedProduct}
-          setNewlyCreatedProduct={setNewlyCreatedProduct}
-        />
-      )}
-
-      {currentTab === "recipes" && (
-        <RecipeSearch mealType={mealType} date={date} />
+      {currentTab !== "new" && (
+        <div {...searchAreaProps}>
+          {currentTab === "products" && (
+            <ProductSearch
+              onGoToNewProduct={isAdmin ? () => setTab("new") : undefined}
+              newlyCreatedProduct={newlyCreatedProduct}
+              setNewlyCreatedProduct={setNewlyCreatedProduct}
+            />
+          )}
+          {currentTab === "recipes" && (
+            <RecipeSearch mealType={mealType} date={date} />
+          )}
+        </div>
       )}
 
       {currentTab === "new" && isAdmin && (

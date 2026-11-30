@@ -106,6 +106,15 @@ export const AddProductCard = ({
     carbs: factor * product.carbs,
     fat: factor * product.fat,
   };
+  const portionLabel =
+    unit === "piece"
+      ? `${quantity} szt. (${grams.toFixed(0)} g)`
+      : `${grams} g`;
+  const goalPercent =
+    goals.calories > 0
+      ? Math.round((portion.calories / goals.calories) * 100)
+      : null;
+  const addLabel = adding ? "Dodaję…" : "Dodaj";
   const step = unit === "piece" ? 1 : 10;
   const changeQuantityBy = (delta: number) =>
     setQuantityInput(String(Math.max(0, quantity + delta)));
@@ -166,14 +175,44 @@ export const AddProductCard = ({
       {/* Expanded: the portion as a nutrition label */}
       {expanded && (
         <div className="px-3 pb-3 flex flex-col gap-3">
-          <div className="border-2 border-ink bg-card px-2.5 pt-1 pb-2">
+          {/* Mobile: one-line portion summary instead of the tall label,
+              so the add button stays above the on-screen keyboard */}
+          <div className="sm:hidden flex flex-col gap-1.5">
+            <p className="font-mono text-xs">
+              <span className="font-semibold">{portionLabel}</span> →{" "}
+              <span className="font-semibold">
+                {portion.calories.toFixed(0)} kcal
+              </span>{" "}
+              · B {formatAmount(portion.protein)} · W{" "}
+              {formatAmount(portion.carbs)} · T {formatAmount(portion.fat)}
+            </p>
+            {goalPercent !== null && (
+              <div className="flex items-center gap-2">
+                {/* Share of the daily calorie goal this portion would use */}
+                <div
+                  role="meter"
+                  aria-label="Udział porcji w dziennym celu kalorii"
+                  aria-valuenow={goalPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="flex-1 h-2 border border-ink"
+                >
+                  <div
+                    className={`h-full ${goalPercent > 100 ? "bg-accent" : "bg-ink"}`}
+                    style={{ width: `${Math.min(goalPercent, 100)}%` }}
+                  />
+                </div>
+                <span className="shrink-0 font-mono text-[11px] font-semibold">
+                  {goalPercent}% dziennego celu
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="max-sm:hidden border-2 border-ink bg-card px-2.5 pt-1 pb-2">
             <div className="flex justify-between text-sm pb-1">
               <span className="font-extrabold">Porcja</span>
-              <span className="font-mono font-semibold">
-                {unit === "piece"
-                  ? `${quantity} szt. (${grams.toFixed(0)} g)`
-                  : `${grams} g`}
-              </span>
+              <span className="font-mono font-semibold">{portionLabel}</span>
             </div>
             <div className="rule-thick" />
             <div className="flex justify-between items-end py-1">
@@ -202,11 +241,10 @@ export const AddProductCard = ({
               isLast
             />
             <div className="rule-medium" />
-            {goals.calories > 0 && (
+            {goalPercent !== null && (
               <p className="pt-1 text-[11px]">
-                Ta porcja to{" "}
-                {Math.round((portion.calories / goals.calories) * 100)}%
-                dziennego celu ({goals.calories} kcal).
+                Ta porcja to {goalPercent}% dziennego celu ({goals.calories}{" "}
+                kcal).
               </p>
             )}
           </div>
@@ -243,6 +281,15 @@ export const AddProductCard = ({
             >
               <Plus size={18} strokeWidth={3} strokeLinecap="square" />
             </button>
+            {/* Mobile: add button shares the stepper row */}
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={adding || quantity <= 0}
+              className="sm:hidden ml-2 px-4 bg-accent text-white text-sm font-extrabold uppercase tracking-wide hover:bg-accent-hover transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {addLabel}
+            </button>
           </div>
 
           {hasPieceUnit && (
@@ -278,7 +325,7 @@ export const AddProductCard = ({
             type="button"
             onClick={handleAdd}
             disabled={adding || quantity <= 0}
-            className="flex items-center justify-between min-h-14 px-4 bg-accent text-white font-extrabold uppercase tracking-wide hover:bg-accent-hover transition-colors disabled:opacity-60 cursor-pointer"
+            className="max-sm:hidden flex items-center justify-between min-h-14 px-4 bg-accent text-white font-extrabold uppercase tracking-wide hover:bg-accent-hover transition-colors disabled:opacity-60 cursor-pointer"
           >
             <span>{adding ? "Dodaję…" : "Dodaj do dziennika"}</span>
             <span className="font-mono font-semibold">
