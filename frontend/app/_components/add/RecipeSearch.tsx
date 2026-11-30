@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Search, Star } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { apiClient } from "@/app/lib/apiClient";
 import { useDebounce } from "@/app/_hooks/useDebounce";
 import { useToastStore } from "@/store/useToastStore";
 import { RecipeCard } from "./RecipeCard";
 import { UserRecipeCard, UserRecipe } from "./UserRecipeCard";
-import { RecipeCategoryFilter } from "@/app/_components/recipes/RecipeCategoryFilter";
+import { RecipeSearchBar } from "@/app/_components/recipes/RecipeSearchBar";
 import type {
   RecipeCategory,
   RecipeCategoryCount,
@@ -274,23 +274,9 @@ export const RecipeSearch = ({ mealType, date }: Props) => {
   return (
     <div className="flex flex-col gap-7">
       {/* ── WYSZUKIWARKA ── */}
-      <label className="flex items-center gap-2 h-[52px] px-3 border-2 border-ink bg-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-        <Search
-          size={18}
-          strokeWidth={2.5}
-          strokeLinecap="square"
-          aria-hidden="true"
-        />
-        <span className="sr-only">Szukaj przepisów</span>
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Szukaj przepisów…"
-          className="flex-1 min-w-0 bg-transparent text-base font-semibold text-ink placeholder:text-ink-muted placeholder:font-normal outline-none"
-        />
-      </label>
-      <RecipeCategoryFilter
+      <RecipeSearchBar
+        query={query}
+        onQueryChange={setQuery}
         counts={categoryCounts}
         selected={selectedCategories}
         onToggle={toggleCategory}

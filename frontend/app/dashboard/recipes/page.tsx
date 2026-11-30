@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatAmount, pluralPl } from "@/utils/format";
 import { todayLocal } from "@/utils/date";
 import Link from "next/link";
+import { useDebounce } from "@/app/_hooks/useDebounce";
 import { apiClient } from "@/app/lib/apiClient";
 import { useUserStore } from "@/store/useUserStore";
 import { useToastStore } from "@/store/useToastStore";
@@ -14,7 +15,8 @@ import {
   type RecipeCategory,
   type RecipeCategoryCount,
 } from "@/app/lib/recipeCategories";
-import { RecipeCategoryFilter } from "@/app/_components/recipes/RecipeCategoryFilter";
+import { RecipeSearchBar } from "@/app/_components/recipes/RecipeSearchBar";
+import { useCollapseOnSearchFocus } from "@/app/_components/add/useCollapseOnSearchFocus";
 import {
   PortionStepper,
   RecipeCardToggle,
@@ -54,6 +56,7 @@ export interface RecipesResponse {
 }
 
 const PAGE_SIZE = 20;
+const DEBOUNCE_DELAY = 300;
 
 export default function Recipes() {
   return (
@@ -72,6 +75,13 @@ function RecipesContent() {
   const [categoryCounts, setCategoryCounts] = useState<RecipeCategoryCount[]>(
     [],
   );
+  const [query, setQuery] = useState("");
+  // Wait until typing pauses, so we don't send a request on every keystroke
+  const debouncedQuery = useDebounce(query.trim(), DEBOUNCE_DELAY);
+  // Same behaviour as the "Dodaj" screen: while typing on mobile the page
+  // header hides and the search bar scrolls to the top, above the keyboard
+  const { isCollapsed: isHeaderCollapsed, containerProps: searchAreaProps } =
+    useCollapseOnSearchFocus();
 
   const router = useRouter();
   const pathname = usePathname();
@@ -90,19 +100,27 @@ function RecipesContent() {
 
   // Changing filters always starts again from the first page. Adjusting state
   // during render (instead of in an effect) avoids one extra fetch of the old page.
-  const [pageFilters, setPageFilters] = useState(categoriesParam);
-  if (pageFilters !== categoriesParam) {
-    setPageFilters(categoriesParam);
+  const filtersKey = `${categoriesParam}|${debouncedQuery}`;
+  const [pageFilters, setPageFilters] = useState(filtersKey);
+  if (pageFilters !== filtersKey) {
+    setPageFilters(filtersKey);
     setPage(1);
   }
 
+  // Counts next to categories follow the search, so they match what the list shows
   useEffect(() => {
+    let isCurrent = true;
     const fetchCategoryCounts = async () => {
-      const { data } = await apiClient.GET("/recipes/categories");
-      if (data) setCategoryCounts(data.categories);
+      const { data } = await apiClient.GET("/recipes/categories", {
+        params: { query: { search: debouncedQuery || undefined } },
+      });
+      if (isCurrent && data) setCategoryCounts(data.categories);
     };
     fetchCategoryCounts();
-  }, []);
+    return () => {
+      isCurrent = false;
+    };
+  }, [debouncedQuery]);
 
   useEffect(() => {
     // Ignore a response that arrives after the filters or page already changed again
@@ -116,6 +134,7 @@ function RecipesContent() {
               page,
               limit: PAGE_SIZE,
               categories: categoriesParam || undefined,
+              search: debouncedQuery || undefined,
             },
           },
         });
@@ -141,7 +160,7 @@ function RecipesContent() {
     return () => {
       isCurrent = false;
     };
-  }, [page, categoriesParam, showToast]);
+  }, [page, categoriesParam, debouncedQuery, showToast]);
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
@@ -203,50 +222,61 @@ function RecipesContent() {
 
   return (
     <div className={pageClass()}>
-      <PageHeader
-        title="Przepisy"
-        eyebrow={pluralPl(total, {
-          one: "przepis",
-          few: "przepisy",
-          many: "przepisów",
-        })}
-      />
+      <div className={isHeaderCollapsed ? "max-sm:hidden" : ""}>
+        <PageHeader
+          title="Przepisy"
+          eyebrow={pluralPl(total, {
+            one: "przepis",
+            few: "przepisy",
+            many: "przepisów",
+          })}
+        />
+      </div>
 
-      <div className="mb-6">
-        <RecipeCategoryFilter
+      <div
+        {...searchAreaProps}
+        // Tall enough to scroll the search bar to the top even with few results
+        className={`scroll-mt-3 flex flex-col gap-5 ${isHeaderCollapsed ? "max-sm:min-h-dvh" : ""}`}
+      >
+        <RecipeSearchBar
+          query={query}
+          onQueryChange={setQuery}
           counts={categoryCounts}
           selected={selectedCategories}
           onToggle={toggleCategory}
           onClear={clearCategories}
         />
-      </div>
 
-      {!isLoading && recipes.length === 0 && (
-        <p className="py-5 px-4 border-2 border-dashed border-ink text-sm">
-          Brak przepisów w wybranych kategoriach.
-        </p>
-      )}
+        {!isLoading && recipes.length === 0 && (
+          <p className="py-5 px-4 border-2 border-dashed border-ink text-sm">
+            {debouncedQuery
+              ? `Brak przepisów pasujących do „${debouncedQuery}”.`
+              : "Brak przepisów w wybranych kategoriach."}
+          </p>
+        )}
 
-      <div className="border-t-2 border-ink">
-        {recipes.map((recipe) => (
-          <RecipeLabel
-            key={recipe.id}
-            recipe={recipe}
-            canEdit={isAdmin}
-            onAdd={(grams, mealType) =>
-              handleAddRecipeToDiary(recipe, grams, mealType)
-            }
+        <div className="border-t-2 border-ink">
+          {recipes.map((recipe) => (
+            <RecipeLabel
+              key={recipe.id}
+              recipe={recipe}
+              canEdit={isAdmin}
+              onAdd={(grams, mealType) =>
+                handleAddRecipeToDiary(recipe, grams, mealType)
+              }
+            />
+          ))}
+        </div>
+
+        {/* gap-5 from the wrapper + a little extra to separate it from the list */}
+        <div className="mt-1">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={goToPage}
+            disabled={isLoading}
           />
-        ))}
-      </div>
-
-      <div className="mt-6">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={goToPage}
-          disabled={isLoading}
-        />
+        </div>
       </div>
     </div>
   );
