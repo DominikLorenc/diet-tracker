@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatAmount, pluralPl } from "@/utils/format";
 import { todayLocal } from "@/utils/date";
 import Link from "next/link";
+import { Pencil } from "lucide-react";
 import { useDebounce } from "@/app/_hooks/useDebounce";
 import { apiClient } from "@/app/lib/apiClient";
 import { useUserStore } from "@/store/useUserStore";
@@ -334,7 +335,9 @@ function RecipeLabel({ recipe, canEdit, onAdd }: RecipeLabelProps) {
   return (
     <article className={`border-b border-ink ${expanded ? "bg-card" : ""}`}>
       {/* Collapsed list row; the full label below opens on click */}
-      <div className="flex items-center gap-1 px-3">
+      {/* flex is required: RecipeCardToggle uses flex-1 to fill the row,
+          which pins kcal and the chevron to the right edge */}
+      <div className="flex px-3">
         <RecipeCardToggle
           name={recipe.name}
           ingredientCount={recipe.products.length}
@@ -342,14 +345,6 @@ function RecipeLabel({ recipe, canEdit, onAdd }: RecipeLabelProps) {
           expanded={expanded}
           onToggle={() => setExpanded((v) => !v)}
         />
-        {canEdit && (
-          <Link
-            href={`/dashboard/recipe-builder?id=${recipe.id}`}
-            className="shrink-0 min-h-11 px-2 flex items-center text-xs font-extrabold uppercase underline underline-offset-4 hover:text-accent"
-          >
-            Edytuj
-          </Link>
-        )}
       </div>
 
       {expanded && (
@@ -484,6 +479,22 @@ function RecipeLabel({ recipe, canEdit, onAdd }: RecipeLabelProps) {
                 {totals.calories.toFixed(0)} kcal
               </span>
             </button>
+
+            {/* Secondary action, kept out of the list row so the row is just the recipe */}
+            {canEdit && (
+              <Link
+                href={`/dashboard/recipe-builder?id=${recipe.id}`}
+                className="self-start flex items-center gap-1.5 min-h-10 text-xs font-extrabold uppercase text-ink-muted hover:text-accent"
+              >
+                <Pencil
+                  size={14}
+                  strokeWidth={2.5}
+                  strokeLinecap="square"
+                  aria-hidden="true"
+                />
+                Edytuj przepis
+              </Link>
+            )}
           </div>
         </div>
       )}
