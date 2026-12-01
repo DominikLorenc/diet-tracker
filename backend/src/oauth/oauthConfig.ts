@@ -21,14 +21,16 @@ export const OAUTH_SCOPES = { read: 'diary:read', write: 'diary:write' } as cons
 const ALLOWED_REDIRECT_URIS = new Set([
     'https://claude.ai/api/mcp/auth_callback',
     'https://claude.com/api/mcp/auth_callback',
-    'https://chatgpt.com/connector_platform_oauth_redirect',
 ]);
+// ChatGPT gives every connector its own callback: https://chatgpt.com/connector/oauth/<connector id>.
+// Anchored and strict: exact host and path, the id is only letters, digits, "_" and "-".
+const CHATGPT_CONNECTOR_REDIRECT = /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]+$/;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // Loopback is allowed for local clients (Claude Code, MCP Inspector): only an app on
 // the user's own machine can receive a redirect to localhost.
 export const isAllowedRedirectUri = (uri: string): boolean => {
-    if (ALLOWED_REDIRECT_URIS.has(uri)) return true;
+    if (ALLOWED_REDIRECT_URIS.has(uri) || CHATGPT_CONNECTOR_REDIRECT.test(uri)) return true;
     if (!URL.canParse(uri)) return false;
     const { protocol, hostname } = new URL(uri);
     return protocol === 'http:' && LOOPBACK_HOSTS.has(hostname);

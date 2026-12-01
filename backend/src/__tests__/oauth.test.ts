@@ -100,11 +100,25 @@ describe('OAuth for the claude.ai connector', () => {
         const res = await request(app)
             .post('/register')
             .send({
-                redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+                redirect_uris: ['https://chatgpt.com/connector/oauth/N20U9wmYE2DP'],
                 token_endpoint_auth_method: 'none',
             });
 
         expect(res.status).toBe(201);
+    });
+
+    it.each([
+        'https://chatgpt.com/connector/oauth/../../evil',
+        'https://chatgpt.com/connector/oauth/abc?next=https://evil.example',
+        'https://chatgpt.com.evil.example/connector/oauth/abc',
+        'http://chatgpt.com/connector/oauth/abc',
+    ])('should refuse a look-alike ChatGPT redirect_uri: %s', async (uri) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const res = await request(app)
+            .post('/register')
+            .send({ redirect_uris: [uri], token_endpoint_auth_method: 'none' });
+
+        expect(res.status).toBe(400);
     });
 
     it('should issue an api token for the approving user after a valid PKCE exchange', async () => {
