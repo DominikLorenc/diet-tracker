@@ -361,7 +361,7 @@ function RecipeLabel({ recipe, canEdit, onAdd }: RecipeLabelProps) {
           </div>
           <div className="rule-thick" />
           <div className="flex justify-between items-end py-1">
-            <span className="font-display text-[26px] leading-none [font-stretch:75%]">
+            <span className="font-display text-[26px] leading-none font-stretch-75%">
               Kalorie
             </span>
             <span className="font-mono text-4xl font-semibold leading-none tracking-[-0.04em]">
