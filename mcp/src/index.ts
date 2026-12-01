@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { apiGet } from "./apiClient.js";
+import { apiGet, isTimeoutError } from "./apiClient.js";
 
 // The server object: holds the "menu" (tools/resources/prompts) the AI client can see.
 const server = new McpServer({
@@ -56,7 +56,18 @@ const errorResult = (message: string) => ({
 
 server.registerTool("get_diary_summary", getDiarySummaryTool, async ({ from, to }) => {
   const query = new URLSearchParams({ from, to });
-  const response = await apiGet(`/diary/summary?${query}`);
+
+  let response: Response;
+  try {
+    response = await apiGet(`/diary/summary?${query}`);
+  } catch (error) {
+    if (error instanceof Error && isTimeoutError(error)) {
+      return errorResult(
+        "The diet tracker server did not answer in time — it is probably waking up after being idle. Wait a moment and call the tool again.",
+      );
+    }
+    return errorResult("Could not reach the diet tracker server. Check that it is running and DIET_API_URL is correct.");
+  }
 
   if (response.status === 401) {
     return errorResult(
