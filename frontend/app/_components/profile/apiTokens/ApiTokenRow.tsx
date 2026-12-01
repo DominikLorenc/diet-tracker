@@ -76,6 +76,10 @@ export const ApiTokenRow = ({ token }: Props) => {
         <p className="font-bold text-sm break-words">{token.name}</p>
         <p className="font-mono text-xs">
           <span className="font-bold uppercase">{STATUS_LABEL[status]}</span>
+          {" · "}
+          {token.scopes.includes("DIARY_WRITE")
+            ? "odczyt + dodawanie"
+            : "tylko odczyt"}
           {status === "active" && ` · ważny do ${formatDate(token.expiresAt)}`}
           {status === "revoked" &&
             token.revokedAt &&

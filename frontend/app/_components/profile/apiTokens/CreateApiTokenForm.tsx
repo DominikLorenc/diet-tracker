@@ -27,13 +27,13 @@ export const CreateApiTokenForm = ({ onCreated }: Props) => {
     formState: { errors },
   } = useForm<CreateApiTokenInputs>({
     resolver: zodResolver(createApiTokenSchema),
-    defaultValues: { name: "" },
+    defaultValues: { name: "", canWriteDiary: false },
   });
 
   const createMutation = useMutation({
-    mutationFn: async ({ name }: CreateApiTokenInputs) => {
+    mutationFn: async ({ name, canWriteDiary }: CreateApiTokenInputs) => {
       const { data, error } = await apiClient.POST("/api-tokens", {
-        body: { name },
+        body: { name, canWriteDiary },
       });
       if (error) {
         throw new Error(error.message);
@@ -77,6 +77,20 @@ export const CreateApiTokenForm = ({ onCreated }: Props) => {
           Utwórz
         </Button>
       </div>
+      <label className="flex items-start gap-2 text-sm cursor-pointer mt-1">
+        <input
+          type="checkbox"
+          className="mt-0.5 w-4 h-4 accent-ink"
+          {...register("canWriteDiary")}
+        />
+        <span>
+          Pozwól dodawać posiłki do dziennika
+          <span className="block font-mono text-xs text-ink-muted">
+            Agent zawsze pokaże podgląd i zapisze dopiero po Twoim „tak”. Nie
+            może niczego edytować ani usuwać.
+          </span>
+        </span>
+      </label>
       {errorMessage && (
         <p
           id="api-token-name-error"

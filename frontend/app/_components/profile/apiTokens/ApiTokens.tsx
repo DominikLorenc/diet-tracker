@@ -36,10 +36,11 @@ export const ApiTokens = () => {
         <h2 className="font-display text-[34px] leading-none">Tokeny API</h2>
         <div className="rule-thick mt-2" />
         <p className="text-sm mt-2">
-          Pozwalają agentom AI (np. Claude przez MCP) czytać Twój dziennik.
+          Pozwalają agentom AI (np. Claude przez MCP) czytać Twój dziennik, a
+          jeśli pozwolisz — dodawać do niego posiłki.
         </p>
         <p className="font-mono text-xs text-ink-muted">
-          Tylko odczyt · ważne 90 dni · możesz je unieważnić w każdej chwili
+          Ważne 90 dni · możesz je unieważnić w każdej chwili
         </p>
       </div>
 

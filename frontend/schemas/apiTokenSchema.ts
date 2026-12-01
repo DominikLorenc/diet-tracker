@@ -13,6 +13,8 @@ export const createApiTokenSchema = z.object({
       API_TOKEN_NAME_MAX_LENGTH,
       `Nazwa może mieć maksymalnie ${API_TOKEN_NAME_MAX_LENGTH} znaków`,
     ),
+  // Opt-in: lets an AI agent add items to the diary. Never edit or delete.
+  canWriteDiary: z.boolean(),
 });
 
 export type CreateApiTokenInputs = z.infer<typeof createApiTokenSchema>;

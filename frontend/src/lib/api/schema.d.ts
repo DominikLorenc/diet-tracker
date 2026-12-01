@@ -1553,6 +1553,227 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/diary/batch/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Preview what a batch of diary items would add (names, macros, day totals). Writes nothing. */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          "application/json": {
+            items: {
+              /** Format: date */
+              date: string;
+              /** @enum {string} */
+              mealType: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+              /** Format: uuid */
+              productId?: string;
+              /** Format: uuid */
+              recipeId?: string;
+              /** Format: uuid */
+              userRecipeId?: string;
+              quantity: number;
+              isEaten: boolean;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Preview of the batch */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              items: {
+                date: string;
+                /** @enum {string} */
+                mealType: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+                productId?: string;
+                recipeId?: string;
+                userRecipeId?: string;
+                quantity: number;
+                isEaten: boolean;
+                name: string;
+                macros: {
+                  calories: number;
+                  protein: number;
+                  carbs: number;
+                  fat: number;
+                };
+              }[];
+              days: {
+                date: string;
+                totals: {
+                  calories: number;
+                  protein: number;
+                  carbs: number;
+                  fat: number;
+                };
+              }[];
+            };
+          };
+        };
+        /** @description Invalid batch or unknown product/recipe */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/diary/batch": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add many diary items in one transaction (all-or-nothing). Never edits or deletes existing items. */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          "application/json": {
+            items: {
+              /** Format: date */
+              date: string;
+              /** @enum {string} */
+              mealType: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+              /** Format: uuid */
+              productId?: string;
+              /** Format: uuid */
+              recipeId?: string;
+              /** Format: uuid */
+              userRecipeId?: string;
+              quantity: number;
+              isEaten: boolean;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Items added */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              created: number;
+            };
+          };
+        };
+        /** @description Invalid batch or unknown product/recipe */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Api token without write permission */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/products": {
     parameters: {
       query?: never;
@@ -4668,6 +4889,7 @@ export interface paths {
                 expiresAt: string;
                 lastUsedAt: string | null;
                 revokedAt: string | null;
+                scopes: ("DIARY_READ" | "DIARY_WRITE")[];
               }[];
             };
           };
@@ -4703,6 +4925,8 @@ export interface paths {
         content: {
           "application/json": {
             name: string;
+            /** @default false */
+            canWriteDiary?: boolean;
           };
         };
       };
@@ -4723,6 +4947,7 @@ export interface paths {
                 expiresAt: string;
                 lastUsedAt: string | null;
                 revokedAt: string | null;
+                scopes: ("DIARY_READ" | "DIARY_WRITE")[];
               };
             };
           };
@@ -4804,6 +5029,7 @@ export interface paths {
                 expiresAt: string;
                 lastUsedAt: string | null;
                 revokedAt: string | null;
+                scopes: ("DIARY_READ" | "DIARY_WRITE")[];
               };
             };
           };
@@ -4858,6 +5084,158 @@ export interface paths {
         };
       };
     };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/foods/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Search products, recipes and own recipes by name, with macros per 100 g */
+    get: {
+      parameters: {
+        query: {
+          query: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Matching foods */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              foods: {
+                /** @enum {string} */
+                kind: "product" | "recipe" | "userRecipe";
+                id: string;
+                name: string;
+                per100g: {
+                  calories: number;
+                  protein: number;
+                  carbs: number;
+                  fat: number;
+                };
+                gramsPerUnit: number | null;
+                isFavorite: boolean;
+              }[];
+            };
+          };
+        };
+        /** @description Invalid query */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/foods/favorites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The user's favorite products and recipes plus their own recipes, with macros per 100 g */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Favorite foods */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              foods: {
+                /** @enum {string} */
+                kind: "product" | "recipe" | "userRecipe";
+                id: string;
+                name: string;
+                per100g: {
+                  calories: number;
+                  protein: number;
+                  carbs: number;
+                  fat: number;
+                };
+                gramsPerUnit: number | null;
+                isFavorite: boolean;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
