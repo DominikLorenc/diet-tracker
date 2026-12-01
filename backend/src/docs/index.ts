@@ -6,3 +6,4 @@ import './favoritesDocs';
 import './userDocs';
 import './recentSearchesDocs';
 import './userRecipeDocs';
+import './apiTokenDocs';

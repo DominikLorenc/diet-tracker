@@ -70,6 +70,7 @@ model User {
     recipeFavorites  RecipeFavorite[]
     userRecipes UserRecipe[]
     passwordResetToken PasswordResetToken[]
+    apiTokens ApiToken[]
   }
 
   model PasswordResetToken {
@@ -81,6 +82,19 @@ model User {
     hash      String @unique
     isUsed    Boolean  @default(false)
     
+  }
+
+  model ApiToken {
+    id        String   @id @default(uuid())
+    userId    String
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    name String
+    createdAt DateTime @default(now())
+    expiresAt DateTime
+    tokenHash     String @unique
+    lastUsedAt DateTime?
+    revokedAt DateTime?
+    @@index([userId])
   }
 
   model ProductFavorite {

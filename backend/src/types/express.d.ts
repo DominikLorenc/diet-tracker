@@ -5,6 +5,8 @@ declare global {
         interface Request {
             userId?: string;
             role: User['role'];
+            // How the request was authenticated — api tokens get read-only, non-admin access.
+            authMethod?: 'cookie' | 'apiToken';
         }
     }
 }

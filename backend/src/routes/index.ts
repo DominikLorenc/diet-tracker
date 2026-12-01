@@ -7,6 +7,7 @@ import recentSearchesRoute from './recentSearchesRoute';
 import measurementsRoute from './measurements';
 import favoritesRoutes from './favoritesRoutes';
 import userRecipeRoutes from './userRecipeRoutes';
+import apiTokenRoutes from './apiTokenRoutes';
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use('/recent-searches', recentSearchesRoute);
 router.use('/measurements', measurementsRoute);
 router.use('/favorites', favoritesRoutes);
 router.use('/user-recipes', userRecipeRoutes);
+router.use('/api-tokens', apiTokenRoutes);
 
 export default router;
