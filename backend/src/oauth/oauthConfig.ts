@@ -16,11 +16,12 @@ export const consentPageUrl = (requestId: string): string => {
 // OAuth scope strings advertised to clients. They map 1:1 onto ApiTokenScope.
 export const OAUTH_SCOPES = { read: 'diary:read', write: 'diary:write' } as const;
 
-// Only these apps may register. Anyone can call /register (it's public by design), so without
+// Only these apps (Claude, ChatGPT) may register. Anyone can call /register (it's public by design), so without
 // this list an attacker could register their own redirect_uri and phish a user into granting access.
 const ALLOWED_REDIRECT_URIS = new Set([
     'https://claude.ai/api/mcp/auth_callback',
     'https://claude.com/api/mcp/auth_callback',
+    'https://chatgpt.com/connector_platform_oauth_redirect',
 ]);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 

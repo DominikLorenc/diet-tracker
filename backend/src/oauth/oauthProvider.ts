@@ -43,8 +43,13 @@ const clientsStore: OAuthRegisteredClientsStore = {
 
     // The SDK's own id generation is turned off (see oauthRouter), so the id is created here, typed.
     registerClient: async (metadata) => {
-        if (!metadata.redirect_uris.every(isAllowedRedirectUri)) {
-            throw new InvalidClientMetadataError('This server only accepts the Claude connector and local clients');
+        const rejectedUris = metadata.redirect_uris.filter((uri) => !isAllowedRedirectUri(uri));
+        if (rejectedUris.length > 0) {
+            // Logged so a new legitimate client (its exact callback URL) can be spotted in the Render logs.
+            console.error('[oauth] rejected client registration, redirect_uris:', rejectedUris);
+            throw new InvalidClientMetadataError(
+                'This server only accepts the Claude and ChatGPT connectors and local clients',
+            );
         }
         const client: OAuthClientInformationFull = {
             ...metadata,

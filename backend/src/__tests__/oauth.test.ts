@@ -78,6 +78,7 @@ describe('OAuth for the claude.ai connector', () => {
     });
 
     it('should refuse to register a client with a foreign redirect_uri', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         const res = await request(app)
             .post('/register')
             .send({ redirect_uris: ['https://evil.example/callback'], token_endpoint_auth_method: 'none' });
@@ -93,6 +94,17 @@ describe('OAuth for the claude.ai connector', () => {
 
         expect(res.status).toBe(201);
         expect(saveOAuthClient).toHaveBeenCalledOnce();
+    });
+
+    it('should register the ChatGPT connector', async () => {
+        const res = await request(app)
+            .post('/register')
+            .send({
+                redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+                token_endpoint_auth_method: 'none',
+            });
+
+        expect(res.status).toBe(201);
     });
 
     it('should issue an api token for the approving user after a valid PKCE exchange', async () => {
