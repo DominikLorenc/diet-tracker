@@ -3,6 +3,7 @@
 import { AvatarCard } from "@/app/_components/profile/AvatarCard";
 import { MacroGoals } from "@/app/_components/profile/MacroGoals";
 import { MacroCalculator } from "@/app/_components/shared/MacroCalculator";
+import { ApiTokens } from "@/app/_components/profile/apiTokens/ApiTokens";
 import { useUserStore } from "@/store/useUserStore";
 import { PageHeader, pageClass } from "@/app/_components/ui/PageHeader";
 
@@ -44,6 +45,7 @@ export default function Profile() {
             dailyFatGoal={dailyFatGoal}
           />
           <MacroCalculator onSuccess={setUserGoals} />
+          <ApiTokens />
         </div>
       </div>
     </div>

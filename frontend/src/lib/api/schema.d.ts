@@ -1006,11 +1006,12 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get daily macro totals: eaten items vs. planned (not yet eaten) items */
+    /** Get per-day macro totals for a date range (max 92 days): eaten vs. planned items; itemsCount 0 means nothing was logged */
     get: {
       parameters: {
         query: {
-          date: string;
+          from: string;
+          to: string;
         };
         header?: never;
         path?: never;
@@ -1018,7 +1019,7 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description Diary summary for the given day */
+        /** @description One summary per day of the range, empty days included */
         200: {
           headers: {
             [name: string]: unknown;
@@ -1026,23 +1027,26 @@ export interface paths {
           content: {
             "application/json": {
               message: string;
-              date: string;
-              eaten: {
-                calories: number;
-                protein: number;
-                carbs: number;
-                fat: number;
-              };
-              planned: {
-                calories: number;
-                protein: number;
-                carbs: number;
-                fat: number;
-              };
+              days: {
+                date: string;
+                itemsCount: number;
+                eaten: {
+                  calories: number;
+                  protein: number;
+                  carbs: number;
+                  fat: number;
+                };
+                planned: {
+                  calories: number;
+                  protein: number;
+                  carbs: number;
+                  fat: number;
+                };
+              }[];
             };
           };
         };
-        /** @description Invalid date */
+        /** @description Invalid date or range */
         400: {
           headers: {
             [name: string]: unknown;
@@ -4627,6 +4631,233 @@ export interface paths {
       };
     };
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api-tokens": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the current user's api tokens (without hashes) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Api tokens */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              apiTokens: {
+                id: string;
+                name: string;
+                createdAt: string;
+                expiresAt: string;
+                lastUsedAt: string | null;
+                revokedAt: string | null;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Create a read-only personal access token (the plain token is returned only once) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          "application/json": {
+            name: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Api token created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              token: string;
+              apiToken: {
+                id: string;
+                name: string;
+                createdAt: string;
+                expiresAt: string;
+                lastUsedAt: string | null;
+                revokedAt: string | null;
+              };
+            };
+          };
+        };
+        /** @description Invalid token name */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api-tokens/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Revoke an api token */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Api token revoked */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              apiToken: {
+                id: string;
+                name: string;
+                createdAt: string;
+                expiresAt: string;
+                lastUsedAt: string | null;
+                revokedAt: string | null;
+              };
+            };
+          };
+        };
+        /** @description Invalid id */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Api token not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
