@@ -60,6 +60,8 @@ type Props = {
   setNewlyCreatedProduct?: Dispatch<SetStateAction<Product | null>>;
 };
 
+type ResultsSource = "text" | "barcode" | null;
+
 // Live search waits until the user pauses typing, so one word = one request
 const LIVE_SEARCH_DEBOUNCE_MS = 300;
 // A single letter matches half the catalog — not worth a request
@@ -89,7 +91,9 @@ export const ProductSearch = ({
     [],
   );
   const [searchResults, setSearchResults] = useState<Product[]>([]);
-  const [hasSearchedState, setHasSearched] = useState(false);
+  // Where the current results came from: text results follow the input,
+  // barcode results stay visible even though the input is empty
+  const [resultsSource, setResultsSource] = useState<ResultsSource>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [expandedProductIdState, setExpandedProductId] = useState<
     string | null
@@ -144,9 +148,12 @@ export const ProductSearch = ({
   const displayedProducts = newlyCreatedProduct
     ? [newlyCreatedProduct]
     : searchResults;
-  // Clearing the input brings back "recent" and "favorites" without extra state
+  // Clearing the input brings back "recent" and "favorites" — but only for
+  // text results; a scanned product never had text in the input to begin with
   const hasSearched =
-    (hasSearchedState && liveQuery !== "") || !!newlyCreatedProduct;
+    resultsSource === "barcode" ||
+    (resultsSource === "text" && liveQuery !== "") ||
+    !!newlyCreatedProduct;
   const expandedProductId = newlyCreatedProduct?.id ?? expandedProductIdState;
 
   const favoriteIds = new Set(favoriteProducts.map((f) => f.productId));
@@ -190,7 +197,7 @@ export const ProductSearch = ({
   const showResults = (products: Product[]) => {
     setNewlyCreatedProduct?.(null);
     setSearchResults(products);
-    setHasSearched(true);
+    setResultsSource("text");
   };
 
   // Effect Event: always sees the latest props/state, but isn't a dependency,
@@ -251,7 +258,7 @@ export const ProductSearch = ({
       };
       setNewlyCreatedProduct?.(null);
       setSearchResults([product]);
-      setHasSearched(true);
+      setResultsSource("barcode");
       setExpandedProductId(product.id);
     }
   };
