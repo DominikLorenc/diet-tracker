@@ -17,22 +17,35 @@ const macroTotalsSchema = z.object({
 });
 
 // Don't trust the API blindly: validate the response shape before handing it to the model.
-const daySummaryResponseSchema = z.object({
-  date: z.string(),
-  eaten: macroTotalsSchema,
-  planned: macroTotalsSchema,
+const diarySummaryResponseSchema = z.object({
+  days: z.array(
+    z.object({
+      date: z.string(),
+      itemsCount: z.number(),
+      eaten: macroTotalsSchema,
+      planned: macroTotalsSchema,
+    }),
+  ),
 });
 
-const getDaySummaryTool = {
-  title: "Get day summary",
+const apiErrorSchema = z.object({ message: z.string() });
+
+const MAX_RANGE_DAYS = 92;
+
+const getDiarySummaryTool = {
+  title: "Get diary summary",
   description:
-    "Returns the user's nutrition totals for a single day from their food diary, split into " +
-    "'eaten' (items marked as eaten) and 'planned' (items logged but not eaten yet): " +
+    "Returns the user's nutrition totals from their food diary for each day in a date range " +
+    `(inclusive, at most ${MAX_RANGE_DAYS} days; for a single day use the same date for from and to). ` +
+    "Each day has 'eaten' (items marked as eaten) and 'planned' (logged but not eaten yet) totals: " +
     "calories (kcal), protein, carbs and fat (grams). " +
-    "Use it for questions about what or how much the user ate or still plans to eat on a given date. " +
+    "IMPORTANT: itemsCount 0 means the user logged nothing that day (missing data), NOT that they ate zero — " +
+    "exclude such days from averages and comparisons and say the data is missing. " +
+    `For periods longer than ${MAX_RANGE_DAYS} days, split them into several calls. ` +
     "Does not include workout or training data.",
   inputSchema: z.object({
-    date: z.iso.date({ error: "Date must be YYYY-MM-DD, e.g. 2026-11-30" }),
+    from: z.iso.date({ error: "from must be YYYY-MM-DD, e.g. 2026-11-01" }),
+    to: z.iso.date({ error: "to must be YYYY-MM-DD, e.g. 2026-11-30" }),
   }),
 };
 
@@ -41,23 +54,30 @@ const errorResult = (message: string) => ({
   content: [{ type: "text" as const, text: message }],
 });
 
-server.registerTool("get_day_summary", getDaySummaryTool, async ({ date }) => {
-  const response = await apiGet(`/diary/summary?date=${encodeURIComponent(date)}`);
+server.registerTool("get_diary_summary", getDiarySummaryTool, async ({ from, to }) => {
+  const query = new URLSearchParams({ from, to });
+  const response = await apiGet(`/diary/summary?${query}`);
+
   if (response.status === 401) {
     return errorResult(
       "The diet tracker api token is invalid, expired or revoked. Ask the user to create a new token and update DIET_API_TOKEN.",
     );
   }
+  if (response.status === 400) {
+    // Pass the validation message through, so the model can fix its call (e.g. split a too long range).
+    const apiError = apiErrorSchema.safeParse(await response.json());
+    return errorResult(`Invalid request: ${apiError.success ? apiError.data.message : "bad date range"}`);
+  }
   if (!response.ok) {
     return errorResult(`Diet tracker API returned status ${response.status}`);
   }
 
-  const parsed = daySummaryResponseSchema.safeParse(await response.json());
+  const parsed = diarySummaryResponseSchema.safeParse(await response.json());
   if (!parsed.success) {
     return errorResult("Diet tracker API returned an unexpected response shape");
   }
 
-  return { content: [{ type: "text", text: JSON.stringify(parsed.data) }] };
+  return { content: [{ type: "text", text: JSON.stringify(parsed.data.days) }] };
 });
 
 // stdio transport: the client launches this process and talks to it over stdin/stdout.
