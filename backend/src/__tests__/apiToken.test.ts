@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import app from '../app';
 import { createApiTokenService, listApiTokensService, revokeApiTokenService } from '../services/apiTokenService';
 import { AppError } from '../utils/AppError';
+import { ApiTokenScope } from '../generated/prisma';
 
 process.env.JWT_SECRET = 'test-secret';
 
@@ -21,6 +22,7 @@ const apiToken = {
     expiresAt: new Date(),
     lastUsedAt: null,
     revokedAt: null,
+    scopes: [ApiTokenScope.DIARY_READ],
 };
 
 describe('POST /api/v1/api-tokens', () => {
@@ -46,7 +48,7 @@ describe('POST /api/v1/api-tokens', () => {
             .set('Cookie', [cookie])
             .send({ name: 'Claude Code', userId: otherUserId });
 
-        expect(createApiTokenService).toHaveBeenCalledWith(tokenUserId, 'Claude Code');
+        expect(createApiTokenService).toHaveBeenCalledWith(tokenUserId, 'Claude Code', false);
     });
 
     it('should trim the token name', async () => {
@@ -54,7 +56,7 @@ describe('POST /api/v1/api-tokens', () => {
 
         await request(app).post('/api/v1/api-tokens').set('Cookie', [cookie]).send({ name: '  Claude Code  ' });
 
-        expect(createApiTokenService).toHaveBeenCalledWith(tokenUserId, 'Claude Code');
+        expect(createApiTokenService).toHaveBeenCalledWith(tokenUserId, 'Claude Code', false);
     });
 
     it.each([

@@ -11,6 +11,7 @@ const apiTokenSchema = z.object({
     expiresAt: z.string(),
     lastUsedAt: z.string().nullable(),
     revokedAt: z.string().nullable(),
+    scopes: z.array(z.enum(['DIARY_READ', 'DIARY_WRITE'])),
 });
 
 registry.registerPath({

@@ -94,7 +94,14 @@ model User {
     tokenHash     String @unique
     lastUsedAt DateTime?
     revokedAt DateTime?
+    scopes    ApiTokenScope[] @default([DIARY_READ])
     @@index([userId])
+  }
+
+  // What an api token may do. Tokens are never admin; write is limited to adding diary items.
+  enum ApiTokenScope {
+    DIARY_READ
+    DIARY_WRITE
   }
 
   model ProductFavorite {

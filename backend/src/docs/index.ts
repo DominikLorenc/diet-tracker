@@ -7,3 +7,4 @@ import './userDocs';
 import './recentSearchesDocs';
 import './userRecipeDocs';
 import './apiTokenDocs';
+import './foodDocs';

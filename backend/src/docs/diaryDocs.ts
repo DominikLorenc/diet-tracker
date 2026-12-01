@@ -1,5 +1,5 @@
 import { registry, errorSchema } from '../swagger';
-import { copyMealSchema, diaryEntrySchema, updateQuantitySchema } from '../schemas/diarySchema';
+import { copyMealSchema, diaryBatchSchema, diaryEntrySchema, updateQuantitySchema } from '../schemas/diarySchema';
 import { RecipeCategory } from '../generated/prisma';
 import { productResponseSchema, decimalString } from './sharedSchemas';
 import { z } from 'zod';
@@ -271,5 +271,62 @@ registry.registerPath({
         400: { description: 'Validation error', content: errorContent },
         401: { description: 'Unauthorized', content: errorContent },
         404: { description: 'Source meal is empty', content: errorContent },
+    },
+});
+
+const batchBody = { content: { 'application/json': { schema: diaryBatchSchema } } };
+
+registry.registerPath({
+    method: 'post',
+    path: '/diary/batch/preview',
+    tags: ['Diary'],
+    summary: 'Preview what a batch of diary items would add (names, macros, day totals). Writes nothing.',
+    security: [{ cookieAuth: [] }],
+    request: { body: batchBody },
+    responses: {
+        200: {
+            description: 'Preview of the batch',
+            content: {
+                'application/json': {
+                    schema: z.object({
+                        message: z.string(),
+                        items: z.array(
+                            z.object({
+                                date: z.string(),
+                                mealType: z.enum(['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK']),
+                                productId: z.string().optional(),
+                                recipeId: z.string().optional(),
+                                userRecipeId: z.string().optional(),
+                                quantity: z.number(),
+                                isEaten: z.boolean(),
+                                name: z.string(),
+                                macros: macroTotalsSchema,
+                            }),
+                        ),
+                        days: z.array(z.object({ date: z.string(), totals: macroTotalsSchema })),
+                    }),
+                },
+            },
+        },
+        400: { description: 'Invalid batch or unknown product/recipe', content: errorContent },
+        401: { description: 'Unauthorized', content: errorContent },
+    },
+});
+
+registry.registerPath({
+    method: 'post',
+    path: '/diary/batch',
+    tags: ['Diary'],
+    summary: 'Add many diary items in one transaction (all-or-nothing). Never edits or deletes existing items.',
+    security: [{ cookieAuth: [] }],
+    request: { body: batchBody },
+    responses: {
+        201: {
+            description: 'Items added',
+            content: { 'application/json': { schema: z.object({ message: z.string(), created: z.number() }) } },
+        },
+        400: { description: 'Invalid batch or unknown product/recipe', content: errorContent },
+        401: { description: 'Unauthorized', content: errorContent },
+        403: { description: 'Api token without write permission', content: errorContent },
     },
 });

@@ -1,4 +1,4 @@
-import { Prisma } from '../generated/prisma';
+import { ApiTokenScope, Prisma } from '../generated/prisma';
 import prisma from '../lib/prisma';
 import { AppError } from '../utils/AppError';
 import { generateApiToken } from '../utils/generateApiToken';
@@ -13,6 +13,7 @@ const apiTokenPublicSelect = {
     expiresAt: true,
     lastUsedAt: true,
     revokedAt: true,
+    scopes: true,
 } satisfies Prisma.ApiTokenSelect;
 
 export type ApiTokenPublic = Prisma.ApiTokenGetPayload<{ select: typeof apiTokenPublicSelect }>;
@@ -24,12 +25,20 @@ type CreatedApiToken = {
 
 const calculateExpiresAt = (): Date => new Date(Date.now() + TOKEN_LIFETIME_DAYS * 24 * 60 * 60 * 1000);
 
-export const createApiTokenService = async (userId: string, name: string): Promise<CreatedApiToken> => {
+// Read access is always granted; write (adding diary items only) must be asked for explicitly.
+const toScopes = (canWriteDiary: boolean): ApiTokenScope[] =>
+    canWriteDiary ? [ApiTokenScope.DIARY_READ, ApiTokenScope.DIARY_WRITE] : [ApiTokenScope.DIARY_READ];
+
+export const createApiTokenService = async (
+    userId: string,
+    name: string,
+    canWriteDiary: boolean,
+): Promise<CreatedApiToken> => {
     const { token, tokenHash } = generateApiToken();
 
     // Only the hash is stored; the plain token leaves this function once and is never persisted.
     const apiToken = await prisma.apiToken.create({
-        data: { userId, name, tokenHash, expiresAt: calculateExpiresAt() },
+        data: { userId, name, tokenHash, expiresAt: calculateExpiresAt(), scopes: toScopes(canWriteDiary) },
         select: apiTokenPublicSelect,
     });
 
@@ -43,13 +52,13 @@ export const listApiTokensService = async (userId: string): Promise<ApiTokenPubl
         orderBy: { createdAt: 'desc' },
     });
 
-type ActiveApiToken = { id: string; userId: string };
+type ActiveApiToken = { id: string; userId: string; scopes: ApiTokenScope[] };
 
 // Missing, revoked and expired tokens all return null — callers can't (and mustn't) tell them apart.
 export const findActiveApiTokenByHash = async (tokenHash: string): Promise<ActiveApiToken | null> => {
     return prisma.apiToken.findFirst({
         where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
-        select: { id: true, userId: true },
+        select: { id: true, userId: true, scopes: true },
     });
 };
 

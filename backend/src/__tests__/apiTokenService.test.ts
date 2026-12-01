@@ -36,7 +36,7 @@ describe('createApiTokenService', () => {
     it('should return a plain dt_ token', async () => {
         vi.mocked(prisma.apiToken.create).mockResolvedValue({} as never);
 
-        const result = await createApiTokenService(userId, 'Claude Code');
+        const result = await createApiTokenService(userId, 'Claude Code', false);
 
         expect(result.token.startsWith('dt_')).toBe(true);
     });
@@ -44,7 +44,7 @@ describe('createApiTokenService', () => {
     it('should store only the hash of the returned token, never the token itself', async () => {
         vi.mocked(prisma.apiToken.create).mockResolvedValue({} as never);
 
-        const result = await createApiTokenService(userId, 'Claude Code');
+        const result = await createApiTokenService(userId, 'Claude Code', false);
 
         const { data } = vi.mocked(prisma.apiToken.create).mock.calls[0][0];
         expect(data.tokenHash).toBe(hashToken(result.token));
@@ -54,7 +54,7 @@ describe('createApiTokenService', () => {
     it('should bind the token to the given user and name', async () => {
         vi.mocked(prisma.apiToken.create).mockResolvedValue({} as never);
 
-        await createApiTokenService(userId, 'Claude Code');
+        await createApiTokenService(userId, 'Claude Code', false);
 
         const { data } = vi.mocked(prisma.apiToken.create).mock.calls[0][0];
         expect(data).toEqual(expect.objectContaining({ userId, name: 'Claude Code' }));
@@ -63,7 +63,7 @@ describe('createApiTokenService', () => {
     it('should expire the token in 90 days', async () => {
         vi.mocked(prisma.apiToken.create).mockResolvedValue({} as never);
 
-        await createApiTokenService(userId, 'Claude Code');
+        await createApiTokenService(userId, 'Claude Code', false);
 
         const { data } = vi.mocked(prisma.apiToken.create).mock.calls[0][0];
         const expiresInMs = new Date(data.expiresAt).getTime() - Date.now();
@@ -74,7 +74,7 @@ describe('createApiTokenService', () => {
     it('should not select tokenHash back from the database', async () => {
         vi.mocked(prisma.apiToken.create).mockResolvedValue({} as never);
 
-        await createApiTokenService(userId, 'Claude Code');
+        await createApiTokenService(userId, 'Claude Code', false);
 
         const { select } = vi.mocked(prisma.apiToken.create).mock.calls[0][0];
         expect(select).toBeDefined();
@@ -146,13 +146,13 @@ describe('findActiveApiTokenByHash', () => {
         });
     });
 
-    it('should select only id and userId', async () => {
+    it('should select only id, userId and scopes', async () => {
         vi.mocked(prisma.apiToken.findFirst).mockResolvedValue(null);
 
         await findActiveApiTokenByHash('some-hash');
 
         const args = vi.mocked(prisma.apiToken.findFirst).mock.calls[0][0];
-        expect(args?.select).toEqual({ id: true, userId: true });
+        expect(args?.select).toEqual({ id: true, userId: true, scopes: true });
     });
 
     it('should return null when no active token matches', async () => {

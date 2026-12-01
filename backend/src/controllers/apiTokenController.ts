@@ -18,7 +18,11 @@ export const createApiToken = async (req: Request, res: Response, next: NextFunc
             return;
         }
 
-        const { token, apiToken } = await createApiTokenService(userId, validation.data.name);
+        const { token, apiToken } = await createApiTokenService(
+            userId,
+            validation.data.name,
+            validation.data.canWriteDiary,
+        );
         res.status(201).json({ message: 'Api token created', token, apiToken });
     } catch (error) {
         next(error);

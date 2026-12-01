@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../utils/AppError';
 import { JWTSchema } from '../schemas/userSchema';
-import { Role } from '../generated/prisma';
+import { ApiTokenScope, Role } from '../generated/prisma';
 import { hashToken } from '../utils/hashToken';
 import { findActiveApiTokenByHash, markApiTokenUsed } from '../services/apiTokenService';
 
@@ -38,11 +38,32 @@ const authenticateWithCookie = (req: Request, res: Response, next: NextFunction)
     }
 };
 
-// Personal access token: "Authorization: Bearer dt_..." — read-only, never admin.
+type ApiTokenRoute = { method: string; path: string; scope: ApiTokenScope };
+
+// Default deny: besides GET, an api token may call only the routes listed here.
+// Write access is limited to *adding* diary items — never editing or deleting.
+const API_TOKEN_NON_GET_ROUTES: ApiTokenRoute[] = [
+    { method: 'POST', path: '/api/v1/diary/batch/preview', scope: ApiTokenScope.DIARY_READ },
+    { method: 'POST', path: '/api/v1/diary/batch', scope: ApiTokenScope.DIARY_WRITE },
+];
+
+const requestPath = (req: Request) => req.originalUrl.split('?')[0].replace(/\/+$/, '');
+
+const requiredScopeFor = (req: Request): ApiTokenScope | null => {
+    if (req.method === 'GET') return ApiTokenScope.DIARY_READ;
+    const route = API_TOKEN_NON_GET_ROUTES.find(
+        ({ method, path }) => method === req.method && path === requestPath(req),
+    );
+    return route?.scope ?? null;
+};
+
+// Personal access token: "Authorization: Bearer dt_..." — never admin, scoped, default deny.
 const authenticateWithApiToken = async (req: Request, res: Response, next: NextFunction, rawToken: string) => {
     try {
-        if (req.method !== 'GET') {
-            return res.status(403).json({ message: 'Api tokens are read-only' });
+        // Checked before the lookup, so this 403 never reveals whether a token is real.
+        const requiredScope = requiredScopeFor(req);
+        if (!requiredScope) {
+            return res.status(403).json({ message: 'Api tokens cannot call this endpoint' });
         }
 
         const hash = hashToken(rawToken);
@@ -50,9 +71,15 @@ const authenticateWithApiToken = async (req: Request, res: Response, next: NextF
         if (!apiToken) {
             return sendUnauthorized(res);
         }
+
+        if (!apiToken.scopes.includes(requiredScope)) {
+            return res.status(403).json({ message: 'Api token is missing the required permission' });
+        }
+
         req.userId = apiToken.userId;
         req.role = Role.USER;
         req.authMethod = 'apiToken';
+        req.apiTokenScopes = apiToken.scopes;
         await markApiTokenUsed(apiToken.id);
         next();
     } catch (error) {

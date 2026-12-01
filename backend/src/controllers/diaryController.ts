@@ -14,11 +14,13 @@ import {
     diaryEntrySchema,
     dateDiarySchema,
     diarySummaryRangeSchema,
+    diaryBatchSchema,
     diaryIdSchema,
     toggleEatenSchema,
     updateQuantitySchema,
 } from '../schemas/diarySchema';
 import { sendValidationError } from '../utils/sendValidationError';
+import { previewDiaryBatch, saveDiaryBatch } from '../services/diaryBatchService';
 
 export const createDiaryEntry = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -224,6 +226,50 @@ export const copyMealToDiary = async (req: Request, res: Response, next: NextFun
 
         const copiedCount = await copyMealService({ ...validation.data, userId });
         res.status(201).json({ message: 'Meal copied', copiedCount });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Read-only: shows what a batch would add (names, macros, day totals). Nothing is written.
+export const previewDiaryBatchController = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            res.status(401).json({ message: 'Unauthorized' });
+            return;
+        }
+
+        const batch = diaryBatchSchema.safeParse(req.body);
+        if (!batch.success) {
+            sendValidationError(res, batch.error);
+            return;
+        }
+
+        const preview = await previewDiaryBatch(batch.data.items, userId);
+        res.status(200).json({ message: 'Diary batch preview', ...preview });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Adds every item in one transaction (all-or-nothing). Never edits or deletes existing items.
+export const saveDiaryBatchController = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            res.status(401).json({ message: 'Unauthorized' });
+            return;
+        }
+
+        const batch = diaryBatchSchema.safeParse(req.body);
+        if (!batch.success) {
+            sendValidationError(res, batch.error);
+            return;
+        }
+
+        const created = await saveDiaryBatch(batch.data.items, userId);
+        res.status(201).json({ message: 'Diary items added', created });
     } catch (error) {
         next(error);
     }

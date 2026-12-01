@@ -49,6 +49,33 @@ export const diarySummaryRangeSchema = z
         path: ['to'],
     });
 
+// A week of ~8 items a day, with headroom. Caps how much one request can write.
+export const MAX_DIARY_BATCH_ITEMS = 80;
+
+const diaryBatchItemSchema = z
+    .object({
+        date: z.iso.date({ error: 'date must be YYYY-MM-DD' }),
+        mealType: mealTypeSchema,
+        productId: z.uuid().optional(),
+        recipeId: z.uuid().optional(),
+        userRecipeId: z.uuid().optional(),
+        quantity: z.number().positive('quantity must be greater than 0').max(5000, 'quantity cannot exceed 5000 g'),
+        isEaten: z.boolean(),
+    })
+    .refine(
+        (item) => [item.productId, item.recipeId, item.userRecipeId].filter(Boolean).length === 1,
+        'Exactly one of productId, recipeId, userRecipeId must be provided',
+    );
+
+export const diaryBatchSchema = z.object({
+    items: z
+        .array(diaryBatchItemSchema)
+        .min(1, 'At least one item is required')
+        .max(MAX_DIARY_BATCH_ITEMS, `At most ${MAX_DIARY_BATCH_ITEMS} items per request`),
+});
+
+export type DiaryBatchItem = z.infer<typeof diaryBatchItemSchema>;
+
 export const diaryIdSchema = z.uuid();
 
 export const toggleEatenSchema = z.object({

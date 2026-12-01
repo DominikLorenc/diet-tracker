@@ -125,7 +125,7 @@ export type MacroItem = {
     userRecipe: { userRecipeIngredients: Ingredient[] } | null;
 };
 
-const zeroMacros = (): Macros => ({
+export const zeroMacros = (): Macros => ({
     calories: new Prisma.Decimal(0),
     protein: new Prisma.Decimal(0),
     carbs: new Prisma.Decimal(0),
@@ -176,7 +176,7 @@ const sumItemsMacros = (items: MacroItem[]): Macros =>
     items.reduce((sum, item) => addMacros(sum, calculateItemMacros(item)), zeroMacros());
 
 // Decimal -> number happens only here, at the edge, rounded to 1 decimal place.
-const toMacroTotals = (macros: Macros): MacroTotals => ({
+export const toMacroTotals = (macros: Macros): MacroTotals => ({
     calories: macros.calories.toDecimalPlaces(1).toNumber(),
     protein: macros.protein.toDecimalPlaces(1).toNumber(),
     carbs: macros.carbs.toDecimalPlaces(1).toNumber(),

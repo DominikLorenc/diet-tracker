@@ -8,6 +8,8 @@ import {
     toggleEatenItem,
     updateQuantityItem,
     copyMealToDiary,
+    previewDiaryBatchController,
+    saveDiaryBatchController,
 } from '../controllers/diaryController';
 import { authMiddleware } from '../middleware/authMiddleware';
 
@@ -17,6 +19,8 @@ router.use(authMiddleware);
 
 router.post('/', createDiaryEntry);
 router.post('/copy-meal', copyMealToDiary);
+router.post('/batch/preview', previewDiaryBatchController);
+router.post('/batch', saveDiaryBatchController);
 router.get('/', getDiary);
 router.get('/summary', getDiarySummary);
 router.patch('/:id/eaten', toggleEatenItem);
