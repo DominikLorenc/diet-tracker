@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import {
     addDiaryService,
+    copyMealService,
     deleteDiaryItemProductService,
     deleteDiaryService,
     getDiaryServiceByDate,
@@ -9,6 +10,7 @@ import {
     updateDiaryItemQuantity,
 } from '../services/diaryService';
 import {
+    copyMealSchema,
     diaryEntrySchema,
     dateDiarySchema,
     diaryIdSchema,
@@ -204,6 +206,27 @@ export const updateQuantityItem = async (req: Request, res: Response, next: Next
 
         const updated = await updateDiaryItemQuantity(result.data, userId, quantity);
         res.status(200).json({ message: 'Diary entry updated', updated });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const copyMealToDiary = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            res.status(401).json({ message: 'Unauthorized' });
+            return;
+        }
+
+        const validation = copyMealSchema.safeParse(req.body);
+        if (!validation.success) {
+            sendValidationError(res, validation.error);
+            return;
+        }
+
+        const copiedCount = await copyMealService({ ...validation.data, userId });
+        res.status(201).json({ message: 'Meal copied', copiedCount });
     } catch (error) {
         next(error);
     }

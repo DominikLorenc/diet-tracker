@@ -7,6 +7,7 @@ import {
     deleteDiaryItem,
     toggleEatenItem,
     updateQuantityItem,
+    copyMealToDiary,
 } from '../controllers/diaryController';
 import { authMiddleware } from '../middleware/authMiddleware';
 
@@ -15,6 +16,7 @@ const router = Router();
 router.use(authMiddleware);
 
 router.post('/', createDiaryEntry);
+router.post('/copy-meal', copyMealToDiary);
 router.get('/', getDiary);
 router.get('/summary', getDiarySummary);
 router.patch('/:id/eaten', toggleEatenItem);

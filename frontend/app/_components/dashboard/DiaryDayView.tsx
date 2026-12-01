@@ -9,8 +9,9 @@ import Link from "next/link";
 import { useToastStore } from "@/store/useToastStore";
 import { apiClient } from "@/app/lib/apiClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Plus, X } from "lucide-react";
 import { EditableQuantity } from "./EditableQuantity";
+import { CopyMealModal, type CopyMealSource } from "./CopyMealModal";
 
 export type MealType = "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
 
@@ -155,6 +156,7 @@ export const DiaryDayView = () => {
   const [openMeals, setOpenMeals] = useState<Set<MealType>>(
     () => new Set(MEAL_TYPES),
   );
+  const [copySource, setCopySource] = useState<CopyMealSource | null>(null);
   const queryClient = useQueryClient();
 
   const showToast = useToastStore((state) => state.showToast);
@@ -425,17 +427,39 @@ export const DiaryDayView = () => {
                             />
                           ))}
                         </ul>
-                        <Link
-                          href={addHref}
-                          className="inline-flex items-center gap-1.5 min-h-11 text-sm font-extrabold uppercase tracking-wide text-accent hover:text-accent-hover"
-                        >
-                          <Plus
-                            size={16}
-                            strokeWidth={3}
-                            strokeLinecap="square"
-                          />
-                          {config.addTo}
-                        </Link>
+                        {/* Meal actions: add is the primary one, copy sits quieter on the right */}
+                        <div className="flex items-center justify-between gap-3">
+                          <Link
+                            href={addHref}
+                            className="inline-flex items-center gap-1.5 min-h-11 text-sm font-extrabold uppercase tracking-wide text-accent hover:text-accent-hover"
+                          >
+                            <Plus
+                              size={16}
+                              strokeWidth={3}
+                              strokeLinecap="square"
+                            />
+                            {config.addTo}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCopySource({
+                                date: dateParam,
+                                mealType,
+                                itemCount: items.length,
+                              })
+                            }
+                            aria-label={`Kopiuj posiłek: ${config.label}`}
+                            className="inline-flex items-center gap-1.5 min-h-11 text-sm font-extrabold uppercase tracking-wide text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                          >
+                            <Copy
+                              size={15}
+                              strokeWidth={2.5}
+                              strokeLinecap="square"
+                            />
+                            Kopiuj
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </>
@@ -445,6 +469,14 @@ export const DiaryDayView = () => {
           })}
         </div>
       </div>
+
+      {/* Mounted only while open, so the form starts fresh for every meal */}
+      {copySource && (
+        <CopyMealModal
+          source={copySource}
+          onClose={() => setCopySource(null)}
+        />
+      )}
     </div>
   );
 };

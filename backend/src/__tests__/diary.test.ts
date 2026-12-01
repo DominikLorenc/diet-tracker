@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
     addDiaryService,
+    copyMealService,
     getDiaryServiceByDate,
     getDiarySummaryByDate,
     deleteDiaryService,
@@ -362,5 +363,89 @@ describe('PATCH /api/v1/diary/:id/quantity', () => {
 
         expect(res.status).toBe(500);
         expect(res.body.message).not.toContain('DB down');
+    });
+});
+
+describe('POST /api/v1/diary/copy-meal', () => {
+    const body = {
+        sourceDate: '2026-12-01',
+        sourceMealType: 'LUNCH',
+        targetDate: '2026-12-02',
+        targetMealType: 'BREAKFAST',
+        isEaten: false,
+    };
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it('should return 201 with the number of copied items', async () => {
+        vi.mocked(copyMealService).mockResolvedValue(3);
+
+        const res = await request(app)
+            .post('/api/v1/diary/copy-meal')
+            .send(body)
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(201);
+        expect(res.body.copiedCount).toBe(3);
+    });
+
+    it('should use the user id from the token, not from the body', async () => {
+        vi.mocked(copyMealService).mockResolvedValue(1);
+
+        await request(app)
+            .post('/api/v1/diary/copy-meal')
+            .send({ ...body, userId })
+            .set('Cookie', ['token=' + token]);
+
+        expect(copyMealService).toHaveBeenCalledWith(expect.objectContaining({ userId: tokenUserId }));
+    });
+
+    it('should allow copying to another meal on the same day', async () => {
+        vi.mocked(copyMealService).mockResolvedValue(1);
+
+        const res = await request(app)
+            .post('/api/v1/diary/copy-meal')
+            .send({ ...body, targetDate: body.sourceDate })
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(201);
+    });
+
+    it('should return 400 when copying a meal onto itself', async () => {
+        const res = await request(app)
+            .post('/api/v1/diary/copy-meal')
+            .send({ ...body, targetDate: body.sourceDate, targetMealType: body.sourceMealType })
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(400);
+        expect(copyMealService).not.toHaveBeenCalled();
+    });
+
+    it('should return 400 for an unknown meal type', async () => {
+        const res = await request(app)
+            .post('/api/v1/diary/copy-meal')
+            .send({ ...body, targetMealType: 'SUPPER' })
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(400);
+    });
+
+    it('should return 404 when the source meal is empty', async () => {
+        vi.mocked(copyMealService).mockRejectedValue(new AppError('Meal to copy is empty', 404));
+
+        const res = await request(app)
+            .post('/api/v1/diary/copy-meal')
+            .send(body)
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(404);
+    });
+
+    it('should return 401 when user is not logged in', async () => {
+        const res = await request(app).post('/api/v1/diary/copy-meal').send(body);
+
+        expect(res.status).toBe(401);
     });
 });

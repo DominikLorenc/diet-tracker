@@ -1,5 +1,5 @@
 import { registry, errorSchema } from '../swagger';
-import { diaryEntrySchema, updateQuantitySchema } from '../schemas/diarySchema';
+import { copyMealSchema, diaryEntrySchema, updateQuantitySchema } from '../schemas/diarySchema';
 import { RecipeCategory } from '../generated/prisma';
 import { productResponseSchema, decimalString } from './sharedSchemas';
 import { z } from 'zod';
@@ -241,5 +241,29 @@ registry.registerPath({
         },
         404: { description: 'Item not found', content: errorContent },
         401: { description: 'Unauthorized', content: errorContent },
+    },
+});
+
+registry.registerPath({
+    method: 'post',
+    path: '/diary/copy-meal',
+    tags: ['Diary'],
+    summary: 'Copy every item of one meal to another day and/or meal type',
+    security: [{ cookieAuth: [] }],
+    request: {
+        body: { content: { 'application/json': { schema: copyMealSchema } } },
+    },
+    responses: {
+        201: {
+            description: 'Meal copied',
+            content: {
+                'application/json': {
+                    schema: z.object({ message: z.string(), copiedCount: z.number() }),
+                },
+            },
+        },
+        400: { description: 'Validation error', content: errorContent },
+        401: { description: 'Unauthorized', content: errorContent },
+        404: { description: 'Source meal is empty', content: errorContent },
     },
 });

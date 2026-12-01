@@ -291,3 +291,61 @@ export const updateDiaryItemQuantity = async (
         throw error;
     }
 };
+
+// Whole UTC day around `date` — diary dates are stored as midnight UTC
+const dayRange = (date: Date) => {
+    const gte = new Date(date);
+    gte.setUTCHours(0, 0, 0, 0);
+    const lte = new Date(date);
+    lte.setUTCHours(23, 59, 59, 999);
+    return { gte, lte };
+};
+
+type CopyMealInput = {
+    userId: string;
+    sourceDate: Date;
+    sourceMealType: MealType;
+    targetDate: Date;
+    targetMealType: MealType;
+    isEaten: boolean;
+};
+
+// Copies every item of one meal into another day/meal. All-or-nothing:
+// the target entry and every copied item are written in a single transaction.
+export const copyMealService = async (input: CopyMealInput): Promise<number> => {
+    // Scoped by userId from the token — another user's meal is simply "empty"
+
+    const sourceItems = await prisma.diaryEntryItem.findMany({
+        where: {
+            mealType: input.sourceMealType,
+            diaryEntry: { userId: input.userId, date: dayRange(input.sourceDate) },
+        },
+        orderBy: { createdAt: 'asc' },
+    });
+
+    if (sourceItems.length === 0) {
+        throw new AppError('Meal to copy is empty', 404);
+    }
+
+    return prisma.$transaction(async (tx) => {
+        const targetEntry =
+            (await tx.diaryEntry.findFirst({
+                where: { userId: input.userId, date: dayRange(input.targetDate) },
+            })) ?? (await tx.diaryEntry.create({ data: { userId: input.userId, date: input.targetDate } }));
+
+        // quantity is already a Decimal from the DB, so it's copied without float drift
+        const { count } = await tx.diaryEntryItem.createMany({
+            data: sourceItems.map((item) => ({
+                diaryEntryId: targetEntry.id,
+                productId: item.productId,
+                recipeId: item.recipeId,
+                userRecipeId: item.userRecipeId,
+                quantity: item.quantity,
+                mealType: input.targetMealType,
+                isEaten: input.isEaten,
+            })),
+        });
+
+        return count;
+    });
+};

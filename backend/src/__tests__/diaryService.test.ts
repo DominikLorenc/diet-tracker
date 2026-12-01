@@ -1,14 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Prisma } from '../generated/prisma';
 import prisma from '../lib/prisma';
-import { updateDiaryItemQuantity, calculateItemMacros, summarizeDiaryItems, MacroItem } from '../services/diaryService';
+import {
+    updateDiaryItemQuantity,
+    copyMealService,
+    calculateItemMacros,
+    summarizeDiaryItems,
+    MacroItem,
+} from '../services/diaryService';
 import { AppError } from '../utils/AppError';
 
 vi.mock('../lib/prisma', () => ({
     default: {
         diaryEntryItem: {
             update: vi.fn(),
+            findMany: vi.fn(),
+            createMany: vi.fn(),
         },
+        diaryEntry: {
+            findFirst: vi.fn(),
+            create: vi.fn(),
+        },
+        $transaction: vi.fn(),
     },
 }));
 
@@ -165,5 +178,94 @@ describe('summarizeDiaryItems', () => {
         const summary = summarizeDiaryItems([productItem('33', true, macroSource('10.55', '0', '0', '0'))]);
 
         expect(summary.eaten.calories).toBe(3.5);
+    });
+});
+
+describe('copyMealService', () => {
+    const input = {
+        userId,
+        sourceDate: new Date('2026-12-01'),
+        sourceMealType: 'LUNCH' as const,
+        targetDate: new Date('2026-12-02'),
+        targetMealType: 'BREAKFAST' as const,
+        isEaten: false,
+    };
+    const sourceItem = {
+        id: itemId,
+        diaryEntryId: 'source-entry',
+        productId: 'product-1',
+        recipeId: null,
+        userRecipeId: null,
+        mealType: 'LUNCH' as const,
+        createdAt: new Date(),
+        quantity: new Prisma.Decimal('9.7'),
+        isEaten: true,
+    };
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        // Run the transaction callback against the same mocked client
+        vi.mocked(prisma.$transaction).mockImplementation(((callback: (tx: typeof prisma) => Promise<number>) =>
+            callback(prisma)) as never);
+        vi.mocked(prisma.diaryEntryItem.createMany).mockResolvedValue({ count: 1 });
+    });
+
+    it('should only read items of the logged-in user', async () => {
+        vi.mocked(prisma.diaryEntryItem.findMany).mockResolvedValue([sourceItem]);
+        vi.mocked(prisma.diaryEntry.findFirst).mockResolvedValue({ id: 'target-entry' } as never);
+
+        await copyMealService(input);
+
+        expect(prisma.diaryEntryItem.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    mealType: 'LUNCH',
+                    diaryEntry: expect.objectContaining({ userId }),
+                }),
+            }),
+        );
+    });
+
+    it('should throw 404 and write nothing when the source meal is empty', async () => {
+        vi.mocked(prisma.diaryEntryItem.findMany).mockResolvedValue([]);
+
+        await expect(copyMealService(input)).rejects.toMatchObject({ statusCode: 404 });
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('should copy items into the existing target entry with the new meal type and eaten flag', async () => {
+        vi.mocked(prisma.diaryEntryItem.findMany).mockResolvedValue([sourceItem]);
+        vi.mocked(prisma.diaryEntry.findFirst).mockResolvedValue({ id: 'target-entry' } as never);
+
+        const count = await copyMealService(input);
+
+        expect(count).toBe(1);
+        expect(prisma.diaryEntry.create).not.toHaveBeenCalled();
+        expect(prisma.diaryEntryItem.createMany).toHaveBeenCalledWith({
+            data: [
+                {
+                    diaryEntryId: 'target-entry',
+                    productId: 'product-1',
+                    recipeId: null,
+                    userRecipeId: null,
+                    quantity: new Prisma.Decimal('9.7'),
+                    mealType: 'BREAKFAST',
+                    isEaten: false,
+                },
+            ],
+        });
+    });
+
+    it('should create the target day entry when it does not exist yet', async () => {
+        vi.mocked(prisma.diaryEntryItem.findMany).mockResolvedValue([sourceItem]);
+        vi.mocked(prisma.diaryEntry.findFirst).mockResolvedValue(null);
+        vi.mocked(prisma.diaryEntry.create).mockResolvedValue({ id: 'new-entry' } as never);
+
+        await copyMealService(input);
+
+        expect(prisma.diaryEntry.create).toHaveBeenCalledWith({ data: { userId, date: input.targetDate } });
+        expect(prisma.diaryEntryItem.createMany).toHaveBeenCalledWith({
+            data: [expect.objectContaining({ diaryEntryId: 'new-entry' })],
+        });
     });
 });
