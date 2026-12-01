@@ -31,6 +31,24 @@ export const dateDiarySchema = z.object({
     date: z.coerce.date(),
 });
 
+export const MAX_SUMMARY_RANGE_DAYS = 92;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const countDaysInclusive = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
+
+// Bounded range: an unbounded one (e.g. 1900..2100) would make the server sum ~73k days (resource exhaustion).
+export const diarySummaryRangeSchema = z
+    .object({
+        from: z.iso.date({ error: 'from must be YYYY-MM-DD' }),
+        to: z.iso.date({ error: 'to must be YYYY-MM-DD' }),
+    })
+    .refine(({ from, to }) => from <= to, { message: 'from must not be after to', path: ['to'] })
+    .refine(({ from, to }) => countDaysInclusive(from, to) <= MAX_SUMMARY_RANGE_DAYS, {
+        message: `Range cannot exceed ${MAX_SUMMARY_RANGE_DAYS} days`,
+        path: ['to'],
+    });
+
 export const diaryIdSchema = z.uuid();
 
 export const toggleEatenSchema = z.object({

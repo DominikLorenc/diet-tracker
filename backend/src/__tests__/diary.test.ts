@@ -3,7 +3,7 @@ import {
     addDiaryService,
     copyMealService,
     getDiaryServiceByDate,
-    getDiarySummaryByDate,
+    getDiarySummaryByRange,
     deleteDiaryService,
     updateDiaryItemQuantity,
 } from '../services/diaryService';
@@ -171,47 +171,56 @@ describe('GET /api/v1/diary', () => {
 });
 
 describe('GET /api/v1/diary/summary', () => {
+    const zero = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    const day = (date: string) => ({ date, itemsCount: 0, eaten: zero, planned: zero });
+
     beforeEach(() => {
         vi.resetAllMocks();
+        vi.mocked(getDiarySummaryByRange).mockResolvedValue([day('2026-11-30')]);
     });
 
-    it('should return 200 with eaten and planned totals', async () => {
-        const eaten = { calories: 1500, protein: 100, carbs: 150, fat: 50 };
-        const planned = { calories: 600, protein: 40, carbs: 60, fat: 20 };
-        vi.mocked(getDiarySummaryByDate).mockResolvedValue({ eaten, planned });
-
+    it('should return 200 with one summary per day', async () => {
         const res = await request(app)
-            .get('/api/v1/diary/summary?date=2026-11-30')
+            .get('/api/v1/diary/summary?from=2026-11-30&to=2026-11-30')
             .set('Cookie', ['token=' + token]);
 
         expect(res.status).toBe(200);
-        expect(res.body).toEqual(expect.objectContaining({ date: '2026-11-30', eaten, planned }));
+        expect(res.body.days).toEqual([day('2026-11-30')]);
     });
 
     it('should use the user id from the token, not from the query', async () => {
-        vi.mocked(getDiarySummaryByDate).mockResolvedValue({
-            eaten: { calories: 0, protein: 0, carbs: 0, fat: 0 },
-            planned: { calories: 0, protein: 0, carbs: 0, fat: 0 },
-        });
-
         await request(app)
-            .get(`/api/v1/diary/summary?date=2026-11-30&userId=${userId}`)
+            .get(`/api/v1/diary/summary?from=2026-11-01&to=2026-11-30&userId=${userId}`)
             .set('Cookie', ['token=' + token]);
 
-        expect(getDiarySummaryByDate).toHaveBeenCalledWith(expect.any(Date), tokenUserId);
+        expect(getDiarySummaryByRange).toHaveBeenCalledWith('2026-11-01', '2026-11-30', tokenUserId);
     });
 
-    it('should return 400 for an invalid date', async () => {
+    it('should accept a range of exactly 92 days', async () => {
         const res = await request(app)
-            .get('/api/v1/diary/summary?date=not-a-date')
+            .get('/api/v1/diary/summary?from=2026-01-01&to=2026-04-02')
+            .set('Cookie', ['token=' + token]);
+
+        expect(res.status).toBe(200);
+    });
+
+    it.each([
+        ['an invalid date', 'from=not-a-date&to=2026-11-30'],
+        ['a missing "to"', 'from=2026-11-30'],
+        ['"from" after "to"', 'from=2026-11-30&to=2026-11-01'],
+        ['a range longer than 92 days', 'from=2026-01-01&to=2026-04-03'],
+        ['an absurd range (resource exhaustion)', 'from=1900-01-01&to=2100-12-31'],
+    ])('should return 400 for %s', async (_label, query) => {
+        const res = await request(app)
+            .get(`/api/v1/diary/summary?${query}`)
             .set('Cookie', ['token=' + token]);
 
         expect(res.status).toBe(400);
-        expect(getDiarySummaryByDate).not.toHaveBeenCalled();
+        expect(getDiarySummaryByRange).not.toHaveBeenCalled();
     });
 
     it('should return 401 when user is not logged in', async () => {
-        const res = await request(app).get('/api/v1/diary/summary?date=2026-11-30');
+        const res = await request(app).get('/api/v1/diary/summary?from=2026-11-30&to=2026-11-30');
 
         expect(res.status).toBe(401);
     });

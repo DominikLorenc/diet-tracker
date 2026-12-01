@@ -6,6 +6,7 @@ import {
     copyMealService,
     calculateItemMacros,
     summarizeDiaryItems,
+    getDiarySummaryByRange,
     MacroItem,
 } from '../services/diaryService';
 import { AppError } from '../utils/AppError';
@@ -18,6 +19,7 @@ vi.mock('../lib/prisma', () => ({
             createMany: vi.fn(),
         },
         diaryEntry: {
+            findMany: vi.fn(),
             findFirst: vi.fn(),
             create: vi.fn(),
         },
@@ -267,5 +269,56 @@ describe('copyMealService', () => {
         expect(prisma.diaryEntryItem.createMany).toHaveBeenCalledWith({
             data: [expect.objectContaining({ diaryEntryId: 'new-entry' })],
         });
+    });
+});
+
+describe('getDiarySummaryByRange', () => {
+    const userId = 'b1c2d3e4-0000-4000-8000-000000000001';
+
+    const entry = (date: string, items: MacroItem[]) => ({ date: new Date(`${date}T00:00:00.000Z`), items });
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it("should query only the user's entries within the whole UTC range in one call", async () => {
+        vi.mocked(prisma.diaryEntry.findMany).mockResolvedValue([]);
+
+        await getDiarySummaryByRange('2026-11-01', '2026-11-03', userId);
+
+        expect(prisma.diaryEntry.findMany).toHaveBeenCalledTimes(1);
+        const args = vi.mocked(prisma.diaryEntry.findMany).mock.calls[0][0];
+        expect(args?.where).toEqual({
+            userId,
+            date: { gte: new Date('2026-11-01T00:00:00.000Z'), lte: new Date('2026-11-03T23:59:59.999Z') },
+        });
+    });
+
+    it('should return every day of the range, with itemsCount 0 for days without entries', async () => {
+        vi.mocked(prisma.diaryEntry.findMany).mockResolvedValue([
+            entry('2026-11-02', [productItem('100', true), productItem('50', false)]),
+        ] as never);
+
+        const days = await getDiarySummaryByRange('2026-11-01', '2026-11-03', userId);
+
+        expect(days.map((day) => [day.date, day.itemsCount])).toEqual([
+            ['2026-11-01', 0],
+            ['2026-11-02', 2],
+            ['2026-11-03', 0],
+        ]);
+        expect(days[1].eaten.calories).toBe(100);
+        expect(days[1].planned.calories).toBe(50);
+    });
+
+    it('should merge several entries of the same day', async () => {
+        vi.mocked(prisma.diaryEntry.findMany).mockResolvedValue([
+            entry('2026-11-02', [productItem('100', true)]),
+            entry('2026-11-02', [productItem('200', true)]),
+        ] as never);
+
+        const [day] = await getDiarySummaryByRange('2026-11-02', '2026-11-02', userId);
+
+        expect(day.itemsCount).toBe(2);
+        expect(day.eaten.calories).toBe(300);
     });
 });

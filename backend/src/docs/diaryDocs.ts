@@ -132,26 +132,32 @@ registry.registerPath({
     method: 'get',
     path: '/diary/summary',
     tags: ['Diary'],
-    summary: 'Get daily macro totals: eaten items vs. planned (not yet eaten) items',
+    summary:
+        'Get per-day macro totals for a date range (max 92 days): eaten vs. planned items; itemsCount 0 means nothing was logged',
     security: [{ cookieAuth: [] }],
     request: {
-        query: z.object({ date: z.string() }),
+        query: z.object({ from: z.string(), to: z.string() }),
     },
     responses: {
         200: {
-            description: 'Diary summary for the given day',
+            description: 'One summary per day of the range, empty days included',
             content: {
                 'application/json': {
                     schema: z.object({
                         message: z.string(),
-                        date: z.string(),
-                        eaten: macroTotalsSchema,
-                        planned: macroTotalsSchema,
+                        days: z.array(
+                            z.object({
+                                date: z.string(),
+                                itemsCount: z.number(),
+                                eaten: macroTotalsSchema,
+                                planned: macroTotalsSchema,
+                            }),
+                        ),
                     }),
                 },
             },
         },
-        400: { description: 'Invalid date', content: errorContent },
+        400: { description: 'Invalid date or range', content: errorContent },
         401: { description: 'Unauthorized', content: errorContent },
     },
 });

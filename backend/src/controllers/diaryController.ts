@@ -5,7 +5,7 @@ import {
     deleteDiaryItemProductService,
     deleteDiaryService,
     getDiaryServiceByDate,
-    getDiarySummaryByDate,
+    getDiarySummaryByRange,
     updateDiaryEntry,
     updateDiaryItemQuantity,
 } from '../services/diaryService';
@@ -13,6 +13,7 @@ import {
     copyMealSchema,
     diaryEntrySchema,
     dateDiarySchema,
+    diarySummaryRangeSchema,
     diaryIdSchema,
     toggleEatenSchema,
     updateQuantitySchema,
@@ -85,19 +86,15 @@ export const getDiarySummary = async (req: Request, res: Response, next: NextFun
             return;
         }
 
-        const searchDate = dateDiarySchema.safeParse({ date: req.query.date });
-        if (!searchDate.success) {
-            sendValidationError(res, searchDate.error);
+        const range = diarySummaryRangeSchema.safeParse({ from: req.query.from, to: req.query.to });
+        if (!range.success) {
+            sendValidationError(res, range.error);
             return;
         }
 
-        const summary = await getDiarySummaryByDate(searchDate.data.date, userId);
+        const days = await getDiarySummaryByRange(range.data.from, range.data.to, userId);
 
-        res.status(200).json({
-            message: 'Diary summary',
-            date: searchDate.data.date.toISOString().slice(0, 10),
-            ...summary,
-        });
+        res.status(200).json({ message: 'Diary summary', days });
     } catch (error) {
         next(error);
     }

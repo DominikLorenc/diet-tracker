@@ -3,7 +3,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../app';
 import { findActiveApiTokenByHash, markApiTokenUsed } from '../services/apiTokenService';
-import { getDiarySummaryByDate } from '../services/diaryService';
+import { getDiarySummaryByRange } from '../services/diaryService';
 import { getProductByBarcode } from '../services/productService';
 import { hashToken } from '../utils/hashToken';
 
@@ -18,7 +18,9 @@ const cookieUserId = crypto.randomUUID();
 const rawToken = 'dt_test-token-value';
 const bearer = `Bearer ${rawToken}`;
 const activeToken = { id: crypto.randomUUID(), userId: tokenOwnerId };
-const emptySummary = {
+const emptyDay = {
+    date: '2026-11-30',
+    itemsCount: 0,
     eaten: { calories: 0, protein: 0, carbs: 0, fat: 0 },
     planned: { calories: 0, protein: 0, carbs: 0, fat: 0 },
 };
@@ -26,23 +28,25 @@ const emptySummary = {
 describe('Authorization: Bearer <api token>', () => {
     beforeEach(() => {
         vi.resetAllMocks();
-        vi.mocked(getDiarySummaryByDate).mockResolvedValue(emptySummary);
+        vi.mocked(getDiarySummaryByRange).mockResolvedValue([emptyDay]);
     });
 
     it('should let a valid token read data as its owner', async () => {
         vi.mocked(findActiveApiTokenByHash).mockResolvedValue(activeToken);
 
-        const res = await request(app).get('/api/v1/diary/summary?date=2026-11-30').set('Authorization', bearer);
+        const res = await request(app)
+            .get('/api/v1/diary/summary?from=2026-11-30&to=2026-11-30')
+            .set('Authorization', bearer);
 
         expect(res.status).toBe(200);
         expect(findActiveApiTokenByHash).toHaveBeenCalledWith(hashToken(rawToken));
-        expect(getDiarySummaryByDate).toHaveBeenCalledWith(expect.any(Date), tokenOwnerId);
+        expect(getDiarySummaryByRange).toHaveBeenCalledWith('2026-11-30', '2026-11-30', tokenOwnerId);
     });
 
     it('should record when the token was last used', async () => {
         vi.mocked(findActiveApiTokenByHash).mockResolvedValue(activeToken);
 
-        await request(app).get('/api/v1/diary/summary?date=2026-11-30').set('Authorization', bearer);
+        await request(app).get('/api/v1/diary/summary?from=2026-11-30&to=2026-11-30').set('Authorization', bearer);
 
         expect(markApiTokenUsed).toHaveBeenCalledWith(activeToken.id);
     });
@@ -50,11 +54,13 @@ describe('Authorization: Bearer <api token>', () => {
     it('should return the same generic 401 for an unknown, revoked or expired token', async () => {
         vi.mocked(findActiveApiTokenByHash).mockResolvedValue(null);
 
-        const res = await request(app).get('/api/v1/diary/summary?date=2026-11-30').set('Authorization', bearer);
+        const res = await request(app)
+            .get('/api/v1/diary/summary?from=2026-11-30&to=2026-11-30')
+            .set('Authorization', bearer);
 
         expect(res.status).toBe(401);
         expect(res.body).toEqual({ message: 'Unauthorized' });
-        expect(getDiarySummaryByDate).not.toHaveBeenCalled();
+        expect(getDiarySummaryByRange).not.toHaveBeenCalled();
     });
 
     it('should reject writes with 403 before even looking the token up (no oracle)', async () => {
@@ -96,10 +102,10 @@ describe('Authorization: Bearer <api token>', () => {
         const cookie = 'token=' + jwt.sign({ id: cookieUserId, role: 'ADMIN' }, process.env.JWT_SECRET!);
 
         await request(app)
-            .get('/api/v1/diary/summary?date=2026-11-30')
+            .get('/api/v1/diary/summary?from=2026-11-30&to=2026-11-30')
             .set('Authorization', bearer)
             .set('Cookie', [cookie]);
 
-        expect(getDiarySummaryByDate).toHaveBeenCalledWith(expect.any(Date), tokenOwnerId);
+        expect(getDiarySummaryByRange).toHaveBeenCalledWith('2026-11-30', '2026-11-30', tokenOwnerId);
     });
 });

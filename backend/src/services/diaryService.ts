@@ -188,9 +188,47 @@ export const summarizeDiaryItems = (items: MacroItem[]): DiarySummary => ({
     planned: toMacroTotals(sumItemsMacros(items.filter((item) => !item.isEaten))),
 });
 
-export const getDiarySummaryByDate = async (date: Date, userId: string): Promise<DiarySummary> => {
-    const diaryEntries = await getDiaryServiceByDate(date, userId);
-    return summarizeDiaryItems(diaryEntries.flatMap((entry) => entry.items));
+// itemsCount lets clients tell "nothing logged" apart from "logged, but zero calories".
+export type DaySummary = DiarySummary & { date: string; itemsCount: number };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Diary dates are stored as midnight UTC, so the UTC calendar date is the day key.
+const toDateKey = (date: Date): string => date.toISOString().slice(0, 10);
+
+const listDateKeys = (from: string, to: string): string[] => {
+    const keys: string[] = [];
+    for (let time = Date.parse(from); time <= Date.parse(to); time += DAY_MS) {
+        keys.push(toDateKey(new Date(time)));
+    }
+    return keys;
+};
+
+const groupItemsByDay = (entries: DiaryEntryWithItems[]): Map<string, MacroItem[]> => {
+    const itemsByDay = new Map<string, MacroItem[]>();
+    for (const entry of entries) {
+        const key = toDateKey(entry.date);
+        itemsByDay.set(key, [...(itemsByDay.get(key) ?? []), ...entry.items]);
+    }
+    return itemsByDay;
+};
+
+// One query for the whole range; every day in the range is returned, empty ones included.
+export const getDiarySummaryByRange = async (from: string, to: string, userId: string): Promise<DaySummary[]> => {
+    const diaryEntries = await prisma.diaryEntry.findMany({
+        where: {
+            userId,
+            date: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T23:59:59.999Z`) },
+        },
+        include: diaryEntryInclude,
+    });
+
+    const itemsByDay = groupItemsByDay(diaryEntries);
+
+    return listDateKeys(from, to).map((date) => {
+        const items = itemsByDay.get(date) ?? [];
+        return { date, itemsCount: items.length, ...summarizeDiaryItems(items) };
+    });
 };
 
 export const getDiaryServiceByDate = async (date: Date, userId: string): Promise<DiaryEntryWithItems[]> => {
