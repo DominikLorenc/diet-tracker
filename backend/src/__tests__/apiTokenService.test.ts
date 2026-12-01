@@ -146,13 +146,13 @@ describe('findActiveApiTokenByHash', () => {
         });
     });
 
-    it('should select only id, userId and scopes', async () => {
+    it('should select only id, userId, scopes and expiresAt (never the hash)', async () => {
         vi.mocked(prisma.apiToken.findFirst).mockResolvedValue(null);
 
         await findActiveApiTokenByHash('some-hash');
 
         const args = vi.mocked(prisma.apiToken.findFirst).mock.calls[0][0];
-        expect(args?.select).toEqual({ id: true, userId: true, scopes: true });
+        expect(args?.select).toEqual({ id: true, userId: true, scopes: true, expiresAt: true });
     });
 
     it('should return null when no active token matches', async () => {

@@ -9,6 +9,7 @@ import favoritesRoutes from './favoritesRoutes';
 import userRecipeRoutes from './userRecipeRoutes';
 import apiTokenRoutes from './apiTokenRoutes';
 import foodRoutes from './foodRoutes';
+import oauthConsentRoutes from './oauthConsentRoutes';
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use('/favorites', favoritesRoutes);
 router.use('/user-recipes', userRecipeRoutes);
 router.use('/api-tokens', apiTokenRoutes);
 router.use('/foods', foodRoutes);
+router.use('/oauth', oauthConsentRoutes);
 
 export default router;

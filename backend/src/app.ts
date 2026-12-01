@@ -10,6 +10,10 @@ import { errorHandler } from './middleware/errorHandler';
 import swaggerUi from 'swagger-ui-express';
 import { generateOpenAPIDocument } from './swagger';
 import './docs';
+import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
+import { oauthProvider } from './oauth/oauthProvider';
+import { ISSUER_URL, MCP_URL, OAUTH_SCOPES } from './oauth/oauthConfig';
+import mcpRouter from './mcp/mcpRouter';
 
 const openApiDocument = generateOpenAPIDocument();
 
@@ -62,6 +66,22 @@ if (process.env.NODE_ENV !== 'production') {
     });
 }
 app.use('/api/v1', apiRoutes);
+
+// OAuth 2.1 authorization server for the claude.ai connector: /authorize, /token, /register,
+// /revoke and the .well-known discovery documents. The SDK requires it at the app root.
+app.use(
+    mcpAuthRouter({
+        provider: oauthProvider,
+        issuerUrl: ISSUER_URL,
+        resourceServerUrl: MCP_URL,
+        resourceName: 'Diet tracker',
+        scopesSupported: [OAUTH_SCOPES.read, OAUTH_SCOPES.write],
+        // Client ids are generated in our clients store, so they are fully typed there.
+        clientRegistrationOptions: { clientIdGeneration: false },
+    }),
+);
+// The remote MCP server itself (Streamable HTTP), protected by the tokens issued above.
+app.use('/mcp', mcpRouter);
 
 app.use(errorHandler);
 export default app;

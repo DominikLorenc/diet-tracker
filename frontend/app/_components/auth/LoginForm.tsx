@@ -9,8 +9,14 @@ import { z } from "zod";
 import { useState } from "react";
 import { apiClient } from "@/app/lib/apiClient";
 import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { safeNextPath } from "@/utils/safeRedirect";
 
 type Inputs = z.infer<typeof loginSchema>;
+
+type Props = {
+  // Where to go after logging in, e.g. back to the OAuth consent page. Validated, never trusted.
+  next?: string;
+};
 
 const inputWrapClass =
   "flex items-center gap-2.5 h-12 px-3 bg-card border-2 border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
@@ -18,7 +24,7 @@ const inputWrapClass =
 const inputClass =
   "flex-1 min-w-0 bg-transparent font-mono text-[15px] text-ink placeholder:text-ink-muted outline-none";
 
-export const LoginForm = () => {
+export const LoginForm = ({ next }: Props) => {
   const {
     register,
     handleSubmit,
@@ -43,7 +49,7 @@ export const LoginForm = () => {
       setIsLoading(false);
       return;
     }
-    router.push("/dashboard");
+    router.push(safeNextPath(next));
   };
 
   return (

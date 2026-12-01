@@ -10,9 +10,9 @@ const features = [
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string }>;
+  searchParams: Promise<{ reset?: string; next?: string }>;
 }) {
-  const { reset } = await searchParams;
+  const { reset, next } = await searchParams;
   return (
     <AuthShell
       title="Logowanie"
@@ -34,7 +34,7 @@ export default async function Login({
           Hasło zostało zmienione. Możesz się teraz zalogować.
         </p>
       )}
-      <LoginForm />
+      <LoginForm next={next} />
     </AuthShell>
   );
 }

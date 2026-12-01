@@ -52,14 +52,19 @@ export const listApiTokensService = async (userId: string): Promise<ApiTokenPubl
         orderBy: { createdAt: 'desc' },
     });
 
-type ActiveApiToken = { id: string; userId: string; scopes: ApiTokenScope[] };
+type ActiveApiToken = { id: string; userId: string; scopes: ApiTokenScope[]; expiresAt: Date };
 
 // Missing, revoked and expired tokens all return null — callers can't (and mustn't) tell them apart.
 export const findActiveApiTokenByHash = async (tokenHash: string): Promise<ActiveApiToken | null> => {
     return prisma.apiToken.findFirst({
         where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
-        select: { id: true, userId: true, scopes: true },
+        select: { id: true, userId: true, scopes: true, expiresAt: true },
     });
+};
+
+// OAuth revocation (RFC 7009): an unknown or already revoked token is silently ignored.
+export const revokeApiTokenByHash = async (tokenHash: string): Promise<void> => {
+    await prisma.apiToken.updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: new Date() } });
 };
 
 export const markApiTokenUsed = async (id: string): Promise<void> => {

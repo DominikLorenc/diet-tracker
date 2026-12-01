@@ -20,7 +20,12 @@ const tokenOwnerId = crypto.randomUUID();
 const cookieUserId = crypto.randomUUID();
 const rawToken = 'dt_test-token-value';
 const bearer = `Bearer ${rawToken}`;
-const activeToken = { id: crypto.randomUUID(), userId: tokenOwnerId, scopes: [ApiTokenScope.DIARY_READ] };
+const activeToken = {
+    id: crypto.randomUUID(),
+    userId: tokenOwnerId,
+    scopes: [ApiTokenScope.DIARY_READ],
+    expiresAt: new Date(Date.now() + 60_000),
+};
 const emptyDay = {
     date: '2026-11-30',
     itemsCount: 0,

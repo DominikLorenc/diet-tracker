@@ -104,6 +104,15 @@ model User {
     DIARY_WRITE
   }
 
+  // An app registered through OAuth Dynamic Client Registration (e.g. the claude.ai connector).
+  // Stored in the database, because Render's free tier restarts the process and memory is lost.
+  model OAuthClient {
+    clientId  String   @id
+    // Full RFC 7591 client information, validated with the MCP SDK schema when read back.
+    info      Json
+    createdAt DateTime @default(now())
+  }
+
   model ProductFavorite {
     id        String   @id @default(uuid())
     userId    String

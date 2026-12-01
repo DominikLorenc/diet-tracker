@@ -8,3 +8,4 @@ import './recentSearchesDocs';
 import './userRecipeDocs';
 import './apiTokenDocs';
 import './foodDocs';
+import './oauthConsentDocs';
