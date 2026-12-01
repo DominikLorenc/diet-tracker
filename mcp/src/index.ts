@@ -43,6 +43,11 @@ const errorResult = (message: string) => ({
 
 server.registerTool("get_day_summary", getDaySummaryTool, async ({ date }) => {
   const response = await apiGet(`/diary/summary?date=${encodeURIComponent(date)}`);
+  if (response.status === 401) {
+    return errorResult(
+      "The diet tracker api token is invalid, expired or revoked. Ask the user to create a new token and update DIET_API_TOKEN.",
+    );
+  }
   if (!response.ok) {
     return errorResult(`Diet tracker API returned status ${response.status}`);
   }
