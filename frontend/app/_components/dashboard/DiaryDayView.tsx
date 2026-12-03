@@ -9,9 +9,13 @@ import Link from "next/link";
 import { useToastStore } from "@/store/useToastStore";
 import { apiClient } from "@/app/lib/apiClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, Plus, X } from "lucide-react";
+import { BookPlus, Check, ChevronDown, Copy, Plus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { EditableQuantity } from "./EditableQuantity";
 import { CopyMealModal, type CopyMealSource } from "./CopyMealModal";
+import { MealActionsMenu } from "./MealActionsMenu";
+import { useRecipeDraftStore } from "@/store/useRecipeDraftStore";
+import { buildRecipeDraft } from "@/utils/recipeDraft";
 
 export type MealType = "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
 
@@ -158,6 +162,13 @@ export const DiaryDayView = () => {
   );
   const [copySource, setCopySource] = useState<CopyMealSource | null>(null);
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const setRecipeDraft = useRecipeDraftStore((state) => state.setDraft);
+
+  const saveMealAsRecipe = (items: DiaryItem[]) => {
+    setRecipeDraft(buildRecipeDraft(items));
+    router.push("/dashboard/recipe-builder?userRecipe=true");
+  };
 
   const showToast = useToastStore((state) => state.showToast);
 
@@ -339,6 +350,8 @@ export const DiaryDayView = () => {
               0,
             );
             const eatenCount = items.filter((item) => item.isEaten).length;
+            // Recipes are skipped when saving a meal as a recipe, so the action needs at least one product
+            const hasProducts = items.some((item) => item.product !== null);
             const config = MEAL_CONFIG[mealType];
             const isOpen = openMeals.has(mealType);
             const addHref = `/dashboard/add?mealType=${mealType}&date=${dateParam}`;
@@ -427,7 +440,7 @@ export const DiaryDayView = () => {
                             />
                           ))}
                         </ul>
-                        {/* Meal actions: add is the primary one, copy sits quieter on the right */}
+                        {/* Meal actions: add is the primary one, the secondary ones live in the "⋯" menu */}
                         <div className="flex items-center justify-between gap-3">
                           <Link
                             href={addHref}
@@ -440,25 +453,42 @@ export const DiaryDayView = () => {
                             />
                             {config.addTo}
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCopySource({
-                                date: dateParam,
-                                mealType,
-                                itemCount: items.length,
-                              })
-                            }
-                            aria-label={`Kopiuj posiłek: ${config.label}`}
-                            className="inline-flex items-center gap-1.5 min-h-11 text-sm font-extrabold uppercase tracking-wide text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                          >
-                            <Copy
-                              size={15}
-                              strokeWidth={2.5}
-                              strokeLinecap="square"
-                            />
-                            Kopiuj
-                          </button>
+                          <MealActionsMenu
+                            mealLabel={config.label}
+                            actions={[
+                              {
+                                label: "Kopiuj posiłek",
+                                icon: (
+                                  <Copy
+                                    size={16}
+                                    strokeWidth={2.5}
+                                    strokeLinecap="square"
+                                  />
+                                ),
+                                onSelect: () =>
+                                  setCopySource({
+                                    date: dateParam,
+                                    mealType,
+                                    itemCount: items.length,
+                                  }),
+                              },
+                              ...(hasProducts
+                                ? [
+                                    {
+                                      label: "Zapisz jako przepis",
+                                      icon: (
+                                        <BookPlus
+                                          size={16}
+                                          strokeWidth={2.5}
+                                          strokeLinecap="square"
+                                        />
+                                      ),
+                                      onSelect: () => saveMealAsRecipe(items),
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                          />
                         </div>
                       </div>
                     </div>

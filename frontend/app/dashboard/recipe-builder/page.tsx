@@ -28,6 +28,7 @@ import { apiClient } from "@/app/lib/apiClient";
 import { recipeFormSchema } from "@/schemas/recipeSchema";
 import { Search } from "@/app/_components/search/Search";
 import { useUserStore } from "@/store/useUserStore";
+import { useRecipeDraftStore } from "@/store/useRecipeDraftStore";
 import { RECIPE_CATEGORY_LABELS } from "@/app/lib/recipeCategories";
 
 type Product = {
@@ -114,7 +115,12 @@ function RecipeBuilderContent() {
   const [role, setRole] = useState<"USER" | "ADMIN" | null>(null);
   const user = useUserStore((state) => state.user);
   // Categories drive the filters of the shared recipe list, so only global recipes have them
-  const isGlobalRecipe = !isUserRecipe && role === "ADMIN";
+  // A new recipe's scope can be switched by an admin; an edited recipe keeps the scope it already has.
+  // UI only — the backend still guards POST /recipes with requireAdmin.
+  const [saveAsGlobal, setSaveAsGlobal] = useState(!isUserRecipe);
+  const canChooseScope = role === "ADMIN" && !editId;
+  const isGlobalRecipe =
+    role === "ADMIN" && (editId ? !isUserRecipe : saveAsGlobal);
 
   const {
     register,
@@ -155,7 +161,16 @@ function RecipeBuilderContent() {
       const userRole = user.role as "USER" | "ADMIN";
       setRole(userRole);
 
-      if (!editId) return;
+      if (!editId) {
+        // Coming from "Zapisz jako przepis" in the diary: prefill the ingredients once, then drop the draft
+        // so the next "Nowy przepis" starts empty.
+        const draft = useRecipeDraftStore.getState().products;
+        if (draft.length > 0) {
+          reset({ name: "", products: draft, steps: [], categories: [] });
+          useRecipeDraftStore.getState().clearDraft();
+        }
+        return;
+      }
 
       if (!isUserRecipe && userRole === "ADMIN") {
         const res = await apiClient.GET("/recipes/{id}", {
@@ -231,38 +246,50 @@ function RecipeBuilderContent() {
     const steps = data.steps.map((s) => s.value.trim()).filter(Boolean);
 
     let saveError: unknown = null;
+    let saveStatus = 0;
 
     if (isGlobalRecipe) {
       const { categories } = data;
       if (editId) {
-        const { error } = await apiClient.PATCH("/recipes/{id}", {
+        const { error, response } = await apiClient.PATCH("/recipes/{id}", {
           params: { path: { id: editId } },
           body: { name: data.name, products, steps, categories },
         });
         saveError = error;
+        saveStatus = response.status;
       } else {
-        const { error } = await apiClient.POST("/recipes", {
+        const { error, response } = await apiClient.POST("/recipes", {
           body: { name: data.name, products, steps, categories },
         });
         saveError = error;
+        saveStatus = response.status;
       }
     } else {
       if (editId) {
-        const { error } = await apiClient.PATCH("/user-recipes/{id}", {
-          params: { path: { id: editId } },
-          body: { name: data.name, products, steps },
-        });
+        const { error, response } = await apiClient.PATCH(
+          "/user-recipes/{id}",
+          {
+            params: { path: { id: editId } },
+            body: { name: data.name, products, steps },
+          },
+        );
         saveError = error;
+        saveStatus = response.status;
       } else {
-        const { error } = await apiClient.POST("/user-recipes", {
+        const { error, response } = await apiClient.POST("/user-recipes", {
           body: { name: data.name, products, steps },
         });
         saveError = error;
+        saveStatus = response.status;
       }
     }
 
     if (saveError) {
-      setError("Nie udało się zapisać przepisu");
+      setError(
+        saveStatus === 409
+          ? "Masz już przepis o tej nazwie — wybierz inną"
+          : "Nie udało się zapisać przepisu",
+      );
     } else {
       const params = new URLSearchParams({ tab: "recipes" });
       if (returnMealType) params.set("mealType", returnMealType);
@@ -273,7 +300,7 @@ function RecipeBuilderContent() {
 
   const pageTitle = editId
     ? "Edytuj przepis"
-    : role === "ADMIN"
+    : isGlobalRecipe
       ? "Nowy przepis globalny"
       : "Nowy przepis";
 
@@ -302,6 +329,25 @@ function RecipeBuilderContent() {
           </span>
         )}
       </label>
+
+      {canChooseScope && (
+        <label className="flex items-center justify-between gap-3 min-h-11 border-b border-ink cursor-pointer">
+          <span className="flex flex-col">
+            <span className="text-[15px] font-bold">Przepis globalny</span>
+            <span className="font-mono text-[11px] text-ink-muted">
+              {saveAsGlobal
+                ? "widoczny dla wszystkich użytkowników"
+                : "tylko w Twoich przepisach"}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={saveAsGlobal}
+            onChange={(event) => setSaveAsGlobal(event.target.checked)}
+            className="w-5 h-5 accent-ink cursor-pointer"
+          />
+        </label>
+      )}
 
       {/* Wyszukiwarka składników */}
       <section aria-labelledby="add-ingredients-heading">
