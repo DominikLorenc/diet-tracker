@@ -33,14 +33,17 @@ export const MealActionsMenu = ({
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const isOpen = position !== null;
 
-  const open = () => {
+  // The menu is position: fixed, so it is anchored by re-reading where the button is right now
+  const measurePosition = (): MenuPosition | null => {
     const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setPosition({
+    if (!rect) return null;
+    return {
       top: rect.bottom + MENU_GAP_PX,
       right: window.innerWidth - rect.right,
-    });
+    };
   };
+
+  const open = () => setPosition(measurePosition());
 
   const close = (returnFocus: boolean) => {
     setPosition(null);
@@ -49,7 +52,8 @@ export const MealActionsMenu = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    itemRefs.current[0]?.focus();
+    // preventScroll: focusing the first item must not jump the page
+    itemRefs.current[0]?.focus({ preventScroll: true });
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -57,13 +61,19 @@ export const MealActionsMenu = ({
       if (triggerRef.current?.contains(target)) return;
       setPosition(null);
     };
-    // A fixed menu would drift away from its button, so any scroll or resize just closes it
-    const handleViewportChange = () => setPosition(null);
+
+    // Follow the button while the page scrolls or resizes; one update per frame at most
+    let frameId = 0;
+    const handleViewportChange = () => {
+      cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(() => setPosition(measurePosition()));
+    };
 
     document.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("scroll", handleViewportChange, true);
     window.addEventListener("resize", handleViewportChange);
     return () => {
+      cancelAnimationFrame(frameId);
       document.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("scroll", handleViewportChange, true);
       window.removeEventListener("resize", handleViewportChange);
