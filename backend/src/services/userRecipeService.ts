@@ -36,24 +36,32 @@ export const createUserRecipe = async (
     products: ProductInput[],
     steps: string[],
 ): Promise<UserRecipeWithIngredients> => {
-    const userRecipe = await prisma.userRecipe.create({
-        data: {
-            userId,
-            name,
-            steps,
-            userRecipeIngredients: {
-                createMany: {
-                    data: products.map((product) => toDecimalSafe(product, ['quantity'])),
+    try {
+        const userRecipe = await prisma.userRecipe.create({
+            data: {
+                userId,
+                name,
+                steps,
+                userRecipeIngredients: {
+                    createMany: {
+                        data: products.map((product) => toDecimalSafe(product, ['quantity'])),
+                    },
                 },
             },
-        },
-        include: {
-            userRecipeIngredients: {
-                include: { product: true },
+            include: {
+                userRecipeIngredients: {
+                    include: { product: true },
+                },
             },
-        },
-    });
-    return userRecipe;
+        });
+        return userRecipe;
+    } catch (error) {
+        // @@unique([userId, name]) — a duplicate name is a user mistake, not a server failure
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            throw new AppError('User recipe already exists', 409);
+        }
+        throw error;
+    }
 };
 
 export const copyRecipe = async (userId: string, sourceRecipeId: string): Promise<UserRecipeWithIngredients> => {
