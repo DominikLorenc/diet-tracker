@@ -528,6 +528,8 @@ function DiaryItemRow({
   const name = item.recipe?.name ?? item.userRecipe?.name ?? item.product?.name;
   const isRecipe = Boolean(item.recipe || item.userRecipe);
   const [expanded, setExpanded] = useState(false);
+  // Inline confirmation instead of window.confirm: the X arms it, the bar below confirms or cancels
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const macroDetails = [
     `B ${macros.protein.toFixed(0)}`,
     `W ${macros.carbs.toFixed(0)}`,
@@ -601,13 +603,43 @@ function DiaryItemRow({
           {macros.calories.toFixed(0)}
         </span>
         <button
-          onClick={onDelete}
+          onClick={() => setConfirmingDelete(true)}
           aria-label={`Usuń: ${name}`}
-          className="w-11 h-11 -mr-2 shrink-0 flex items-center justify-center text-ink-muted hover:text-accent transition-colors cursor-pointer"
+          aria-expanded={confirmingDelete}
+          className={`w-11 h-11 -mr-2 shrink-0 flex items-center justify-center hover:text-accent transition-colors cursor-pointer ${
+            confirmingDelete ? "text-accent" : "text-ink-muted"
+          }`}
         >
           <X size={16} strokeWidth={2.5} strokeLinecap="square" />
         </button>
       </div>
+      {confirmingDelete && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 mb-2 border-2 border-accent px-3 py-2 text-sm text-ink"
+        >
+          <span className="flex-1 min-w-0 font-bold">
+            Usunąć „{name}” z dziennika?
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmingDelete(false);
+              onDelete();
+            }}
+            className="min-h-10 px-3 bg-accent text-white text-xs font-extrabold uppercase cursor-pointer"
+          >
+            Usuń
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(false)}
+            className="min-h-10 px-3 border-2 border-ink text-xs font-extrabold uppercase cursor-pointer"
+          >
+            Anuluj
+          </button>
+        </div>
+      )}
       {expanded && <DiaryRecipeDetails item={item} />}
     </li>
   );
