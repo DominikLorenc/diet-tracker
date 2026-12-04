@@ -69,7 +69,8 @@ export const registerReadTools = (server: McpServer) => {
         "IMPORTANT: itemsCount 0 means the user logged nothing that day (missing data), NOT that they ate zero — " +
         "exclude such days from averages and comparisons and say the data is missing. " +
         `For periods longer than ${MAX_RANGE_DAYS} days, split them into several calls. ` +
-        "Does not include workout or training data.",
+        "Does not include workout or training data, body weight or body measurements " +
+        "(use get_weight_entries / get_body_measurements for those).",
       inputSchema: z.object({ from: isoDate("from"), to: isoDate("to") }),
       annotations: READ_ONLY,
     },

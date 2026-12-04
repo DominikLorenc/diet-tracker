@@ -26,6 +26,7 @@ Planning meals for coming days:
 
 Body weight and measurements (read only):
 - get_weight_entries for weight, get_body_measurements for circumferences.
+- For a question about weight, call get_weight_entries directly — the diary has no weight data.
 - To say whether weight went up or down, compare averages of whole periods, not single days.
 - Weight data can be combined with get_diary_summary to relate calories eaten to the weight trend.
 
