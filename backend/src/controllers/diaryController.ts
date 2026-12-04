@@ -4,6 +4,7 @@ import {
     copyMealService,
     deleteDiaryItemProductService,
     deleteDiaryService,
+    deleteMealService,
     getDiaryServiceByDate,
     getDiarySummaryByRange,
     updateDiaryEntry,
@@ -18,6 +19,7 @@ import {
     diaryIdSchema,
     toggleEatenSchema,
     updateQuantitySchema,
+    deleteMealSchema,
 } from '../schemas/diarySchema';
 import { sendValidationError } from '../utils/sendValidationError';
 import { previewDiaryBatch, saveDiaryBatch } from '../services/diaryBatchService';
@@ -174,6 +176,27 @@ export const deleteDiaryItem = async (req: Request, res: Response, next: NextFun
 
         const deleted = await deleteDiaryItemProductService(result.data, userId);
         res.status(200).json({ message: 'Diary entry deleted', deleted });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteMeal = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            res.status(401).json({ message: 'Unauthorized' });
+            return;
+        }
+
+        const result = deleteMealSchema.safeParse(req.query);
+        if (!result.success) {
+            sendValidationError(res, result.error);
+            return;
+        }
+
+        const deleted = await deleteMealService({ ...result.data, userId });
+        res.status(200).json({ message: 'Meal deleted', deleted });
     } catch (error) {
         next(error);
     }

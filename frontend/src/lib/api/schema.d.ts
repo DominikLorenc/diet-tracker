@@ -1553,6 +1553,83 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/diary/meal": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete every item (products and recipes) of one meal on one day
+     * @description Idempotent: an already empty meal returns 200 with deleted = 0.
+     */
+    delete: {
+      parameters: {
+        query: {
+          date: string;
+          mealType: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Meal cleared */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              deleted: number;
+            };
+          };
+        };
+        /** @description Validation error */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/diary/batch/preview": {
     parameters: {
       query?: never;

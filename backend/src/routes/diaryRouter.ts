@@ -10,6 +10,7 @@ import {
     copyMealToDiary,
     previewDiaryBatchController,
     saveDiaryBatchController,
+    deleteMeal,
 } from '../controllers/diaryController';
 import { authMiddleware } from '../middleware/authMiddleware';
 
@@ -25,8 +26,8 @@ router.get('/', getDiary);
 router.get('/summary', getDiarySummary);
 router.patch('/:id/eaten', toggleEatenItem);
 router.patch('/:id/quantity', updateQuantityItem);
+router.delete('/meal', deleteMeal);
 router.delete('/:id', deleteDiaryEntry);
-
 router.delete('/:id/item', deleteDiaryItem);
 
 export default router;

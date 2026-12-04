@@ -163,6 +163,7 @@ describe('Authorization: Bearer <api token>', () => {
             ['delete a diary entry', 'delete', `/api/v1/diary/${crypto.randomUUID()}`],
             ['change a quantity', 'patch', `/api/v1/diary/${crypto.randomUUID()}/quantity`],
             ['copy a meal', 'post', '/api/v1/diary/copy-meal'],
+            ['delete a whole meal', 'delete', '/api/v1/diary/meal'],
             ['change macro goals', 'patch', '/api/v1/users/goals'],
         ] as const)('should never let even a write token %s (default deny)', async (_label, method, path) => {
             vi.mocked(findActiveApiTokenByHash).mockResolvedValue(writeToken);

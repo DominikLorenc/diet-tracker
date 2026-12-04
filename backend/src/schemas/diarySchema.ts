@@ -108,3 +108,8 @@ export const copyMealSchema = registry.register(
             },
         ),
 );
+
+export const deleteMealSchema = z.object({
+    mealType: mealTypeSchema,
+    date: dateDiarySchema.shape.date,
+});

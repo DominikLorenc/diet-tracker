@@ -9,7 +9,15 @@ import Link from "next/link";
 import { useToastStore } from "@/store/useToastStore";
 import { apiClient } from "@/app/lib/apiClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookPlus, Check, ChevronDown, Copy, Plus, X } from "lucide-react";
+import {
+  BookPlus,
+  Check,
+  ChevronDown,
+  Copy,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { EditableQuantity } from "./EditableQuantity";
 import { CopyMealModal, type CopyMealSource } from "./CopyMealModal";
@@ -161,6 +169,8 @@ export const DiaryDayView = () => {
     () => new Set(MEAL_TYPES),
   );
   const [copySource, setCopySource] = useState<CopyMealSource | null>(null);
+  // Meal waiting for the "delete whole meal" confirmation (only one at a time)
+  const [mealToClear, setMealToClear] = useState<MealType | null>(null);
   const queryClient = useQueryClient();
   const router = useRouter();
   const setRecipeDraft = useRecipeDraftStore((state) => state.setDraft);
@@ -227,6 +237,29 @@ export const DiaryDayView = () => {
       showToast(
         "error",
         "Nie udało się usunąć wpisu",
+        "Spróbuj ponownie lub odśwież stronę",
+      );
+    },
+  });
+
+  const clearMealMutation = useMutation({
+    mutationFn: async (mealType: MealType) => {
+      const { error: clearError } = await apiClient.DELETE("/diary/meal", {
+        params: { query: { date: dateParam, mealType } },
+      });
+      if (clearError) {
+        throw new Error(clearError.message);
+      }
+    },
+    onSuccess: () => {
+      setMealToClear(null);
+      queryClient.invalidateQueries({ queryKey: ["diary"] });
+      showToast("success", "Posiłek usunięty");
+    },
+    onError: () => {
+      showToast(
+        "error",
+        "Nie udało się usunąć posiłku",
         "Spróbuj ponownie lub odśwież stronę",
       );
     },
@@ -325,7 +358,15 @@ export const DiaryDayView = () => {
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-5 pb-8 sm:px-8 sm:pt-6 max-w-[1280px]">
-      <DateNavigator title="Dziennik" date={date} onDateChange={setDate} />
+      <DateNavigator
+        title="Dziennik"
+        date={date}
+        onDateChange={(nextDate) => {
+          // A pending "delete meal" confirmation belongs to the day it was opened on
+          setMealToClear(null);
+          setDate(nextDate);
+        }}
+      />
 
       {queryError && (
         <p role="alert" className="font-mono text-sm text-accent">
@@ -487,9 +528,47 @@ export const DiaryDayView = () => {
                                     },
                                   ]
                                 : []),
+                              {
+                                label: "Usuń posiłek",
+                                icon: (
+                                  <Trash2
+                                    size={16}
+                                    strokeWidth={2.5}
+                                    strokeLinecap="square"
+                                  />
+                                ),
+                                onSelect: () => setMealToClear(mealType),
+                              },
                             ]}
                           />
                         </div>
+                        {mealToClear === mealType && (
+                          <div
+                            role="alert"
+                            className="flex items-center gap-3 mb-2 border-2 border-accent px-3 py-2 text-sm"
+                          >
+                            <span className="flex-1 min-w-0 font-bold">
+                              Usunąć cały posiłek „{config.label}” (
+                              {pluralPl(items.length, ITEM_FORMS)})?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => clearMealMutation.mutate(mealType)}
+                              disabled={clearMealMutation.isPending}
+                              className="min-h-10 px-3 bg-accent text-white text-xs font-extrabold uppercase disabled:opacity-60 cursor-pointer"
+                            >
+                              {clearMealMutation.isPending ? "Usuwam…" : "Usuń"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMealToClear(null)}
+                              disabled={clearMealMutation.isPending}
+                              className="min-h-10 px-3 border-2 border-ink text-xs font-extrabold uppercase disabled:opacity-60 cursor-pointer"
+                            >
+                              Anuluj
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </>

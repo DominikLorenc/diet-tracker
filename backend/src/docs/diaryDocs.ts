@@ -274,6 +274,33 @@ registry.registerPath({
     },
 });
 
+registry.registerPath({
+    method: 'delete',
+    path: '/diary/meal',
+    tags: ['Diary'],
+    summary: 'Delete every item (products and recipes) of one meal on one day',
+    description: 'Idempotent: an already empty meal returns 200 with deleted = 0.',
+    security: [{ cookieAuth: [] }],
+    request: {
+        query: z.object({
+            date: z.string(),
+            mealType: z.enum(['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK']),
+        }),
+    },
+    responses: {
+        200: {
+            description: 'Meal cleared',
+            content: {
+                'application/json': {
+                    schema: z.object({ message: z.string(), deleted: z.number() }),
+                },
+            },
+        },
+        400: { description: 'Validation error', content: errorContent },
+        401: { description: 'Unauthorized', content: errorContent },
+    },
+});
+
 const batchBody = { content: { 'application/json': { schema: diaryBatchSchema } } };
 
 registry.registerPath({

@@ -387,3 +387,22 @@ export const copyMealService = async (input: CopyMealInput): Promise<number> => 
         return count;
     });
 };
+
+type DeleteMealInput = {
+    userId: string;
+    date: Date;
+    mealType: MealType;
+};
+
+export const deleteMealService = async (input: DeleteMealInput): Promise<number> => {
+    const deleted = await prisma.diaryEntryItem.deleteMany({
+        where: {
+            diaryEntry: {
+                userId: input.userId,
+                date: dayRange(input.date),
+            },
+            mealType: input.mealType,
+        },
+    });
+    return deleted.count;
+};
