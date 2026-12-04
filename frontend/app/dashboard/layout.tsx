@@ -15,6 +15,8 @@ import {
 import { Toast } from "../_components/shared/Toast";
 import { apiClient } from "@/app/lib/apiClient";
 import { useUserStore } from "@/store/useUserStore";
+import { useSettingsStore } from "@/store/useSettingsStore";
+import { isWakeLockSupported, useWakeLock } from "../_hooks/useWakeLock";
 
 type NavItem = {
   name: string;
@@ -60,6 +62,10 @@ export default function DashboardLayout({
   const clearUser = useUserStore((s) => s.clearUser);
   const user = useUserStore((s) => s.user);
   const isAdmin = user?.role === "ADMIN";
+
+  const keepScreenOn = useSettingsStore((s) => s.keepScreenOn);
+  const setKeepScreenOn = useSettingsStore((s) => s.setKeepScreenOn);
+  useWakeLock(keepScreenOn);
 
   const visibleNavItems = NAV_ITEMS.filter(
     (item) => !item.adminOnly || isAdmin,
@@ -196,6 +202,26 @@ export default function DashboardLayout({
                   </Link>
                 );
               })}
+              {/* Sheet renders only on the client (after a tap), so reading
+                  navigator here can't cause a hydration mismatch */}
+              {isWakeLockSupported() && (
+                <button
+                  role="switch"
+                  aria-checked={keepScreenOn}
+                  onClick={() => setKeepScreenOn(!keepScreenOn)}
+                  className="flex items-center justify-between min-h-12 px-1 border-b border-ink text-base font-bold uppercase cursor-pointer"
+                >
+                  <span>Nie wygaszaj ekranu</span>
+                  <span
+                    aria-hidden="true"
+                    className={`font-mono text-xs px-2 py-1 border-2 border-ink ${
+                      keepScreenOn ? "bg-ink text-paper" : ""
+                    }`}
+                  >
+                    {keepScreenOn ? "WŁ" : "WYŁ"}
+                  </span>
+                </button>
+              )}
               <button
                 onClick={handleLogout}
                 className="flex items-center justify-between min-h-12 px-1 text-base font-bold uppercase text-accent cursor-pointer"
