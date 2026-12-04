@@ -1,12 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallApi } from './apiClient';
+import { registerBodyTools } from './tools/bodyTools';
 import { registerReadTools } from './tools/readTools';
 import { registerWriteTools } from './tools/writeTools';
 
 // Instructions go to the AI client once, at connect time: the agreed workflow for this agent.
 const INSTRUCTIONS = `
 You are the user's nutrition and training assistant. Their workouts come from the Hevy connector;
-their food diary, macro goals and food catalog come from these tools.
+their food diary, macro goals, food catalog, body weight and body measurements come from these tools.
 
 Logging what the user ate:
 1. Find every food with search_foods. Use only foods from the catalog.
@@ -23,6 +24,11 @@ Planning meals for coming days:
 4. Call preview_diary_entries (eaten=false = planned), show every day with totals, adjust on request,
    and save only after the user's explicit yes.
 
+Body weight and measurements (read only):
+- get_weight_entries for weight, get_body_measurements for circumferences.
+- To say whether weight went up or down, compare averages of whole periods, not single days.
+- Weight data can be combined with get_diary_summary to relate calories eaten to the weight trend.
+
 Never edit or delete diary items — these tools can only add.
 `.trim();
 
@@ -30,6 +36,7 @@ Never edit or delete diary items — these tools can only add.
 export const createMcpServer = (callApi: CallApi, ownerKey: string): McpServer => {
     const server = new McpServer({ name: 'diet-tracker', version: '0.3.0' }, { instructions: INSTRUCTIONS });
     registerReadTools(server, callApi);
+    registerBodyTools(server, callApi);
     registerWriteTools(server, callApi, ownerKey);
     return server;
 };
