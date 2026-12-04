@@ -5,11 +5,14 @@ import { PageHeader, pageClass } from "@/app/_components/ui/PageHeader";
 import { MeasurementChart } from "@/app/_components/progress/MeasurementChart";
 import { MeasurementHistoryTable } from "@/app/_components/progress/MeasurementHistoryTable";
 import { MeasurementModal } from "@/app/_components/progress/MeasurementModal";
+import { WeightQuickAdd } from "@/app/_components/progress/WeightQuickAdd";
 import { useMeasurements } from "@/app/_hooks/useMeasurements";
+import { useWeightEntries } from "@/app/_hooks/useWeightEntries";
 import type {
   Measurement,
   MeasurementFormData,
 } from "@/app/_types/measurements";
+import type { WeightFormData } from "@/app/_types/weight";
 import { apiClient } from "@/app/lib/apiClient";
 import { useToastStore } from "@/store/useToastStore";
 import { toLocalDateString } from "@/utils/date";
@@ -18,7 +21,8 @@ const PRESETS = [
   { id: "30d", label: "30 dni", days: 30 },
   { id: "3m", label: "3 mies.", days: 90 },
   { id: "1y", label: "Rok", days: 365 },
-  { id: "all", label: "Wszystko", days: 9999 },
+  // ~10 years: the backend caps a weight range at 3660 days
+  { id: "all", label: "Wszystko", days: 3650 },
 ] as const;
 
 type PresetId = (typeof PRESETS)[number]["id"];
@@ -52,6 +56,12 @@ export default function ProgressPage() {
     dateFrom,
     dateTo,
   );
+  const {
+    weightEntries,
+    loading: weightLoading,
+    error: weightError,
+    refetch: refetchWeight,
+  } = useWeightEntries(dateFrom, dateTo);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMeasurement, setEditingMeasurement] =
@@ -81,12 +91,30 @@ export default function ProgressPage() {
 
   // Skips measurements without a value (e.g. thigh before it was tracked)
   const chartData = (
-    key: keyof Pick<Measurement, "weight" | "waist" | "hips" | "arm" | "thigh">,
+    key: keyof Pick<Measurement, "waist" | "hips" | "arm" | "thigh">,
   ) =>
     [...filtered].reverse().flatMap((m) => {
       const value = m[key];
       return value == null ? [] : [{ date: m.date, value }];
     });
+
+  // Entries come sorted oldest first, which is what the chart expects
+  const weightChartData = weightEntries.map((entry) => ({
+    date: entry.date,
+    value: entry.weight,
+  }));
+  const lastWeight = weightEntries.at(-1)?.weight;
+
+  const handleSaveWeight = async (data: WeightFormData): Promise<boolean> => {
+    const { error } = await apiClient.POST("/weight", { body: data });
+    if (error) {
+      showToast("error", "Nie udało się zapisać wagi", error.message);
+      return false;
+    }
+    showToast("success", "Waga zapisana!", `${data.weight} kg`);
+    refetchWeight();
+    return true;
+  };
 
   const openAdd = () => {
     setEditingMeasurement(null);
@@ -228,23 +256,27 @@ export default function ProgressPage() {
         </div>
       </div>
 
+      <WeightQuickAdd onSave={handleSaveWeight} lastWeight={lastWeight} />
+
       {/* Loading / error states */}
-      {loading && <p className="font-mono text-sm">Ładowanie...</p>}
-      {error && (
+      {(loading || weightLoading) && (
+        <p className="font-mono text-sm">Ładowanie...</p>
+      )}
+      {(error || weightError) && (
         <p role="alert" className="font-mono text-sm text-accent">
-          {error}
+          {error ?? weightError}
         </p>
       )}
 
       {/* Charts grid */}
-      {!loading && (
+      {!loading && !weightLoading && (
         <>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <MeasurementChart
               label="WAGA"
               unit="kg"
               color="var(--color-ink)"
-              data={chartData("weight")}
+              data={weightChartData}
             />
             <MeasurementChart
               label="TALIA"
@@ -281,7 +313,7 @@ export default function ProgressPage() {
               >
                 Historia pomiarów
               </h2>
-              <span className="font-mono text-xs">cm / kg</span>
+              <span className="font-mono text-xs">cm</span>
             </div>
             <MeasurementHistoryTable
               measurements={filtered}

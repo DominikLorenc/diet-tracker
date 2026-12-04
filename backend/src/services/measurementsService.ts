@@ -3,11 +3,10 @@ import prisma from '../lib/prisma';
 import { AppError } from '../utils/AppError';
 import { toDecimalSafe } from '../utils/toDecimalSafe';
 
-const DECIMAL_FIELDS = ['weight', 'waist', 'hips', 'arm', 'thigh'] as const;
+const DECIMAL_FIELDS = ['waist', 'hips', 'arm', 'thigh'] as const;
 
 export const createNewMeasurement = async (
     userId: string,
-    weight: number,
     waist: number,
     hips: number,
     arm: number,
@@ -18,7 +17,6 @@ export const createNewMeasurement = async (
         data: toDecimalSafe(
             {
                 userId,
-                weight,
                 waist,
                 hips,
                 arm,
@@ -81,7 +79,6 @@ export const updateMeasurement = async (
     id: string,
     userId: string,
     data: {
-        weight?: number;
         waist?: number;
         hips?: number;
         arm?: number;

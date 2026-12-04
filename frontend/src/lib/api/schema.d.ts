@@ -2611,7 +2611,6 @@ export interface paths {
                 userId: string;
                 /** Format: date-time */
                 date: string;
-                weight: string;
                 waist: string;
                 hips: string;
                 arm: string;
@@ -2696,7 +2695,6 @@ export interface paths {
                 userId: string;
                 /** Format: date-time */
                 date: string;
-                weight: string;
                 waist: string;
                 hips: string;
                 arm: string;
@@ -2757,7 +2755,6 @@ export interface paths {
                 userId: string;
                 /** Format: date-time */
                 date: string;
-                weight: string;
                 waist: string;
                 hips: string;
                 arm: string;
@@ -2844,7 +2841,6 @@ export interface paths {
                 userId: string;
                 /** Format: date-time */
                 date: string;
-                weight: string;
                 waist: string;
                 hips: string;
                 arm: string;
@@ -2920,7 +2916,6 @@ export interface paths {
                 userId: string;
                 /** Format: date-time */
                 date: string;
-                weight: string;
                 waist: string;
                 hips: string;
                 arm: string;
@@ -2984,7 +2979,6 @@ export interface paths {
           "application/json": {
             /** Format: date-time */
             date?: string | null;
-            weight?: number | null;
             waist?: number | null;
             hips?: number | null;
             arm?: number | null;
@@ -3008,7 +3002,6 @@ export interface paths {
                 userId: string;
                 /** Format: date-time */
                 date: string;
-                weight: string;
                 waist: string;
                 hips: string;
                 arm: string;
@@ -5542,6 +5535,173 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/weight": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get weight entries in a date range, oldest first */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          /** @description Inclusive; at most 366 days after `from` */
+          to: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Weight entries in range */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              weightEntries: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                userId: string;
+                /** Format: date-time */
+                date: string;
+                weight: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Validation error */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Save the weight for a day (overwrites that day if it already has an entry) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          "application/json": {
+            /**
+             * Format: date
+             * @description The client's LOCAL calendar day
+             * @example 2026-12-04
+             */
+            date: string;
+            /** @example 82.4 */
+            weight: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Weight saved */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              weightEntry: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                userId: string;
+                /** Format: date-time */
+                date: string;
+                weight: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+              };
+            };
+          };
+        };
+        /** @description Validation error */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              message: string;
+              issues?: {
+                code: string;
+                path: (string | number)[];
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5629,7 +5789,6 @@ export interface components {
     Measurements: {
       /** Format: date-time */
       date?: string | null;
-      weight: number | null;
       waist: number | null;
       hips: number | null;
       arm: number | null;

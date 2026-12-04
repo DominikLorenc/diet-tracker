@@ -26,7 +26,6 @@ const schema = z.object({
     .refine((date) => {
       return date <= todayLocal();
     }, "Data nie może być w przyszłości"),
-  weight: positiveNum("Musi być > 0"),
   waist: positiveNum("Musi być > 0"),
   hips: positiveNum("Musi być > 0"),
   arm: positiveNum("Musi być > 0"),
@@ -168,7 +167,6 @@ export const MeasurementModal = ({
     if (initialData) {
       reset({
         date: initialData.date.split("T")[0],
-        weight: String(initialData.weight),
         waist: String(initialData.waist),
         hips: String(initialData.hips),
         arm: String(initialData.arm),
@@ -232,14 +230,6 @@ export const MeasurementModal = ({
         )}
 
         <div className="grid grid-cols-2 gap-4">
-          <NumberField
-            {...register("weight")}
-            label="Waga"
-            unit="kg"
-            error={errors.weight?.message}
-            lastValue={previous?.weight}
-            onUseLastValue={() => fillFromPrevious("weight")}
-          />
           <NumberField
             {...register("waist")}
             label="Talia"

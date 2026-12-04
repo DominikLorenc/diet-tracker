@@ -1,7 +1,6 @@
 export type Measurement = {
   id: string;
   userId: string;
-  weight: number;
   waist: number;
   hips: number;
   arm: number;
@@ -12,7 +11,6 @@ export type Measurement = {
 
 export type MeasurementFormData = {
   date: string;
-  weight: number;
   waist: number;
   hips: number;
   arm: number;

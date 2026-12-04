@@ -42,9 +42,6 @@ export const MeasurementHistoryTable = ({
               Data
             </th>
             <th scope="col" className={headCell}>
-              Waga
-            </th>
-            <th scope="col" className={headCell}>
               Talia
             </th>
             <th scope="col" className={`${headCell} hidden sm:table-cell`}>
@@ -68,9 +65,8 @@ export const MeasurementHistoryTable = ({
                 {fmt(m.date)}
               </td>
               <td className={`text-right ${idx === 0 ? "font-semibold" : ""}`}>
-                {fmtValue(m.weight)}
+                {fmtValue(m.waist)}
               </td>
-              <td className="text-right">{fmtValue(m.waist)}</td>
               <td className="text-right hidden sm:table-cell">
                 {fmtValue(m.hips)}
               </td>

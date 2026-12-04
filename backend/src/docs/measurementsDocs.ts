@@ -9,7 +9,6 @@ const measurementResponseSchema = z.object({
     id: z.uuid(),
     userId: z.uuid(),
     date: z.iso.datetime(),
-    weight: decimalString,
     waist: decimalString,
     hips: decimalString,
     arm: decimalString,

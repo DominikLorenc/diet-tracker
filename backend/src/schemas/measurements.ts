@@ -14,7 +14,6 @@ export const measurementsSchema = registry.register(
                 return date.getTime() <= Date.now() + MAX_UTC_OFFSET_MS;
             }, 'Date cannot be in the future')
             .optional(),
-        weight: z.coerce.number().nonnegative(),
         waist: z.coerce.number().nonnegative(),
         hips: z.coerce.number().nonnegative(),
         arm: z.coerce.number().nonnegative(),

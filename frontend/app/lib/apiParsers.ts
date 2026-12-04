@@ -1,5 +1,6 @@
 import type { paths } from "@/src/lib/api/schema";
 import type { Measurement } from "@/app/_types/measurements";
+import type { WeightEntry } from "@/app/_types/weight";
 
 // Prisma Decimal columns reach the client as strings ("12.5"). Parse them once,
 // right where the response comes in, so components can do math on real numbers
@@ -10,6 +11,9 @@ type ApiProduct =
 
 type ApiMeasurement =
   paths["/measurements/{id}"]["get"]["responses"][200]["content"]["application/json"]["measurement"];
+
+type ApiWeightEntry =
+  paths["/weight"]["post"]["responses"][200]["content"]["application/json"]["weightEntry"];
 
 export type ParsedProduct = Omit<
   ApiProduct,
@@ -42,7 +46,6 @@ export const parseProduct = ({
 });
 
 export const parseMeasurement = ({
-  weight,
   waist,
   hips,
   arm,
@@ -50,9 +53,16 @@ export const parseMeasurement = ({
   ...rest
 }: ApiMeasurement): Measurement => ({
   ...rest,
-  weight: Number(weight),
   waist: Number(waist),
   hips: Number(hips),
   arm: Number(arm),
   thigh: thigh === null ? null : Number(thigh),
+});
+
+export const parseWeightEntry = ({
+  weight,
+  ...rest
+}: ApiWeightEntry): WeightEntry => ({
+  ...rest,
+  weight: Number(weight),
 });

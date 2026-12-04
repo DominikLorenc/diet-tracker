@@ -9,3 +9,4 @@ import './userRecipeDocs';
 import './apiTokenDocs';
 import './foodDocs';
 import './oauthConsentDocs';
+import './weightDocs';
