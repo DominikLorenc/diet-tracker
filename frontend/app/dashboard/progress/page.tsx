@@ -5,7 +5,7 @@ import { PageHeader, pageClass } from "@/app/_components/ui/PageHeader";
 import { MeasurementChart } from "@/app/_components/progress/MeasurementChart";
 import { MeasurementHistoryTable } from "@/app/_components/progress/MeasurementHistoryTable";
 import { MeasurementModal } from "@/app/_components/progress/MeasurementModal";
-import { WeightQuickAdd } from "@/app/_components/progress/WeightQuickAdd";
+import { WeightPanel } from "@/app/_components/progress/WeightPanel";
 import { useMeasurements } from "@/app/_hooks/useMeasurements";
 import { useWeightEntries } from "@/app/_hooks/useWeightEntries";
 import type {
@@ -15,7 +15,8 @@ import type {
 import type { WeightFormData } from "@/app/_types/weight";
 import { apiClient } from "@/app/lib/apiClient";
 import { useToastStore } from "@/store/useToastStore";
-import { toLocalDateString } from "@/utils/date";
+import { parseLocalDate, toLocalDateString } from "@/utils/date";
+import { trendWindowStart } from "@/utils/weightTrend";
 
 const PRESETS = [
   { id: "30d", label: "30 dni", days: 30 },
@@ -35,6 +36,23 @@ const yesterday = new Date(currentDate);
 yesterday.setDate(yesterday.getDate() - 1);
 
 const yesterdayStr = toLocalDateString(yesterday);
+
+// Circumferences are measured weekly; after this many days the add button asks for a new one
+const MEASUREMENT_INTERVAL_DAYS = 7;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const daysSince = (isoDate: string): number =>
+  Math.round(
+    (parseLocalDate(todayStr).getTime() -
+      parseLocalDate(isoDate.slice(0, 10)).getTime()) /
+      MS_PER_DAY,
+  );
+
+const formatDaysAgo = (days: number): string => {
+  if (days <= 0) return "dziś";
+  if (days === 1) return "wczoraj";
+  return `${days} dni temu`;
+};
 
 const headerDate = new Date().toLocaleDateString("pl-PL", {
   weekday: "long",
@@ -62,6 +80,9 @@ export default function ProgressPage() {
     error: weightError,
     refetch: refetchWeight,
   } = useWeightEntries(dateFrom, dateTo);
+  // The trend panel always needs the last 14 days, whatever range the charts show
+  const { weightEntries: trendEntries, refetch: refetchTrend } =
+    useWeightEntries(trendWindowStart(todayStr), todayStr);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMeasurement, setEditingMeasurement] =
@@ -103,7 +124,14 @@ export default function ProgressPage() {
     date: entry.date,
     value: entry.weight,
   }));
-  const lastWeight = weightEntries.at(-1)?.weight;
+
+  const lastMeasurement = filtered.at(0);
+  const daysSinceMeasurement = lastMeasurement
+    ? daysSince(lastMeasurement.date)
+    : null;
+  const measurementDue =
+    daysSinceMeasurement === null ||
+    daysSinceMeasurement >= MEASUREMENT_INTERVAL_DAYS;
 
   const handleSaveWeight = async (data: WeightFormData): Promise<boolean> => {
     const { error } = await apiClient.POST("/weight", { body: data });
@@ -113,6 +141,7 @@ export default function ProgressPage() {
     }
     showToast("success", "Waga zapisana!", `${data.weight} kg`);
     refetchWeight();
+    refetchTrend();
     return true;
   };
 
@@ -126,45 +155,55 @@ export default function ProgressPage() {
     setModalOpen(true);
   };
 
-  const handleAdd = async (_data: MeasurementFormData) => {
-    const { error } = await apiClient.POST("/measurements", {
-      body: _data,
-    });
-    if (error) {
-      showToast("error", "Nie udało się dodać pomiaru", "Spróbuj ponownie");
-      return;
-    }
-
-    showToast("success", "Pomiar dodany!", "Pomiar dodany");
-    refetch();
+  const saveMeasurement = async (data: MeasurementFormData) => {
+    const { error } = editingMeasurement
+      ? await apiClient.PATCH("/measurements/{id}", {
+          params: { path: { id: editingMeasurement.id } },
+          body: data,
+        })
+      : await apiClient.POST("/measurements", { body: data });
+    return !error;
   };
 
-  const handleEdit = async (_data: MeasurementFormData) => {
-    if (!editingMeasurement) {
-      return;
-    }
+  // One form, two records: circumferences go to the measurement, weight to that day's weigh-in
+  const handleSave = async (data: MeasurementFormData, weight?: number) => {
+    const isEdit = editingMeasurement !== null;
+    const [measurementSaved, weightResult] = await Promise.all([
+      saveMeasurement(data),
+      weight === undefined
+        ? null
+        : apiClient.POST("/weight", { body: { date: data.date, weight } }),
+    ]);
+    const weightSaved = weightResult === null || !weightResult.error;
 
-    const { error } = await apiClient.PATCH("/measurements/{id}", {
-      params: { path: { id: editingMeasurement.id } },
-      body: _data,
-    });
-    if (error) {
-      showToast("error", "Nie udało się zapisać pomiaru", "Spróbuj ponownie");
-      return;
-    }
-    showToast(
-      "success",
-      "Pomiar został zmodyfikowany!",
-      "Pomiar zmodyfikowany",
-    );
-    refetch();
-  };
-
-  const handleSave = async (data: MeasurementFormData) => {
-    if (editingMeasurement) {
-      await handleEdit(data);
+    if (!measurementSaved) {
+      showToast(
+        "error",
+        isEdit
+          ? "Nie udało się zapisać pomiaru"
+          : "Nie udało się dodać pomiaru",
+        weight !== undefined && weightSaved
+          ? "Waga została zapisana"
+          : "Spróbuj ponownie",
+      );
+    } else if (!weightSaved) {
+      showToast(
+        "error",
+        "Pomiar zapisany, ale waga nie",
+        "Dodaj wagę ponownie",
+      );
     } else {
-      await handleAdd(data);
+      showToast(
+        "success",
+        isEdit ? "Pomiar zmodyfikowany!" : "Pomiar dodany!",
+        weight !== undefined ? `Obwody i waga ${weight} kg` : "Obwody zapisane",
+      );
+    }
+
+    refetch();
+    if (weight !== undefined) {
+      refetchWeight();
+      refetchTrend();
     }
   };
 
@@ -182,21 +221,16 @@ export default function ProgressPage() {
 
   return (
     <div className={pageClass()}>
-      <PageHeader
-        title="Postępy"
-        eyebrow={headerDate}
-        action={
-          <button
-            onClick={openAdd}
-            className="flex items-center gap-1.5 min-h-11 px-4 bg-ink text-paper text-sm font-extrabold uppercase hover:bg-accent transition-colors cursor-pointer"
-          >
-            <span aria-hidden="true">+</span> Pomiar
-          </button>
-        }
-      />
+      <PageHeader title="Postępy" eyebrow={headerDate} />
 
-      {/* Filter row */}
-      <div className="flex flex-wrap items-center gap-4">
+      {/* Daily action first: weigh-in + trend */}
+      <WeightPanel entries={trendEntries} onSave={handleSaveWeight} />
+
+      {/* Chart range: applies to the weight chart and the circumference charts */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="font-mono text-xs font-bold uppercase tracking-wide">
+          Zakres wykresów
+        </span>
         {/* improve this logic */}
         {false && (
           <>
@@ -256,73 +290,104 @@ export default function ProgressPage() {
         </div>
       </div>
 
-      <WeightQuickAdd onSave={handleSaveWeight} lastWeight={lastWeight} />
-
-      {/* Loading / error states */}
-      {(loading || weightLoading) && (
-        <p className="font-mono text-sm">Ładowanie...</p>
-      )}
       {(error || weightError) && (
         <p role="alert" className="font-mono text-sm text-accent">
           {error ?? weightError}
         </p>
       )}
 
-      {/* Charts grid */}
-      {!loading && !weightLoading && (
-        <>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <MeasurementChart
-              label="WAGA"
-              unit="kg"
-              color="var(--color-ink)"
-              data={weightChartData}
-            />
-            <MeasurementChart
-              label="TALIA"
-              unit="cm"
-              color="var(--color-ink)"
-              data={chartData("waist")}
-            />
-            <MeasurementChart
-              label="BIODRA"
-              unit="cm"
-              color="var(--color-ink)"
-              data={chartData("hips")}
-            />
-            <MeasurementChart
-              label="RAMIĘ"
-              unit="cm"
-              color="var(--color-ink)"
-              data={chartData("arm")}
-            />
-            <MeasurementChart
-              label="UDO"
-              unit="cm"
-              color="var(--color-ink)"
-              data={chartData("thigh")}
-            />
-          </div>
-
-          {/* History table */}
-          <section aria-labelledby="history-heading">
-            <div className="flex items-baseline justify-between border-b-[5px] border-ink pb-0.5">
-              <h2
-                id="history-heading"
-                className="font-display text-[26px] uppercase"
-              >
-                Historia pomiarów
-              </h2>
-              <span className="font-mono text-xs">cm</span>
-            </div>
-            <MeasurementHistoryTable
-              measurements={filtered}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
-          </section>
-        </>
+      {/* Only the first load blanks the page; refetches keep the old data on screen */}
+      {weightLoading && weightEntries.length === 0 ? (
+        <p className="font-mono text-sm">Ładowanie...</p>
+      ) : (
+        <MeasurementChart
+          label="WAGA"
+          unit="kg"
+          color="var(--color-ink)"
+          data={weightChartData}
+        />
       )}
+
+      {/* Weekly action: circumferences */}
+      <section
+        aria-labelledby="circumferences-heading"
+        className="flex flex-col gap-4"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b-[5px] border-ink pb-1">
+          <div className="flex flex-col gap-0.5">
+            <h2
+              id="circumferences-heading"
+              className="font-display text-[34px] leading-none uppercase [font-stretch:75%]"
+            >
+              Obwody
+            </h2>
+            <span className="font-mono text-xs text-ink-soft">
+              {daysSinceMeasurement === null
+                ? "Brak pomiaru w wybranym zakresie"
+                : `Ostatni pomiar: ${formatDaysAgo(daysSinceMeasurement)}`}
+              {" · "}co {MEASUREMENT_INTERVAL_DAYS} dni
+            </span>
+          </div>
+          <button
+            onClick={openAdd}
+            className={`flex items-center gap-1.5 min-h-11 px-4 text-sm font-extrabold uppercase transition-colors cursor-pointer ${
+              measurementDue
+                ? "bg-accent text-white hover:bg-accent-hover"
+                : "border-2 border-ink hover:bg-ink hover:text-paper"
+            }`}
+          >
+            <span aria-hidden="true">+</span>
+            {measurementDue ? "Czas na pomiar" : "Dodaj pomiar"}
+          </button>
+        </div>
+
+        {loading && measurements.length === 0 ? (
+          <p className="font-mono text-sm">Ładowanie...</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <MeasurementChart
+                label="TALIA"
+                unit="cm"
+                color="var(--color-ink)"
+                data={chartData("waist")}
+              />
+              <MeasurementChart
+                label="BIODRA"
+                unit="cm"
+                color="var(--color-ink)"
+                data={chartData("hips")}
+              />
+              <MeasurementChart
+                label="RAMIĘ"
+                unit="cm"
+                color="var(--color-ink)"
+                data={chartData("arm")}
+              />
+              <MeasurementChart
+                label="UDO"
+                unit="cm"
+                color="var(--color-ink)"
+                data={chartData("thigh")}
+              />
+            </div>
+
+            <div>
+              <div className="flex items-baseline justify-between border-b-2 border-ink pb-0.5">
+                <h3 className="font-display text-[22px] uppercase">
+                  Historia pomiarów
+                </h3>
+                <span className="font-mono text-xs">cm</span>
+              </div>
+              <MeasurementHistoryTable
+                measurements={filtered}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+              />
+            </div>
+          </>
+        )}
+      </section>
 
       <MeasurementModal
         open={modalOpen}
@@ -330,7 +395,8 @@ export default function ProgressPage() {
         onSave={handleSave}
         initialData={editingMeasurement ?? undefined}
         // Limited to the selected date range — older measurements won't show up here
-        lastMeasurement={filtered[0]}
+        lastMeasurement={lastMeasurement}
+        weightEntries={weightEntries}
       />
     </div>
   );

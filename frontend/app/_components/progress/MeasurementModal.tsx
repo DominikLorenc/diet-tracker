@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useId } from "react";
+import { forwardRef, useEffect, useId, useMemo } from "react";
 import { X } from "lucide-react";
 import { Modal } from "@/app/_components/shared/Modal";
 import { useForm } from "react-hook-form";
@@ -11,6 +11,11 @@ import type {
   Measurement,
   MeasurementFormData,
 } from "@/app/_types/measurements";
+import type { WeightEntry } from "@/app/_types/weight";
+
+// Same limits as the backend (schemas/weight.ts)
+const MIN_WEIGHT_KG = 20;
+const MAX_WEIGHT_KG = 500;
 
 const positiveNum = (msg: string) =>
   z
@@ -30,19 +35,34 @@ const schema = z.object({
   hips: positiveNum("Musi być > 0"),
   arm: positiveNum("Musi być > 0"),
   thigh: positiveNum("Musi być > 0"),
+  // Optional: saved as that day's weigh-in (WeightEntry), not on the measurement
+  weight: z
+    .string()
+    .transform((value) =>
+      value.trim() === "" ? undefined : Number(value.replace(",", ".")),
+    )
+    .refine(
+      (value) =>
+        value === undefined ||
+        (value >= MIN_WEIGHT_KG && value <= MAX_WEIGHT_KG),
+      `Waga od ${MIN_WEIGHT_KG} do ${MAX_WEIGHT_KG} kg`,
+    ),
 });
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  onSave: (data: MeasurementFormData) => Promise<void>;
+  // weight is set only when the user entered a new value for that day
+  onSave: (data: MeasurementFormData, weight?: number) => Promise<void>;
   initialData?: Measurement;
   lastMeasurement?: Measurement;
+  // Logged weigh-ins, used to prefill the weight for the chosen day
+  weightEntries: WeightEntry[];
 };
 
 // What the inputs hold (strings) vs what the schema returns (MeasurementFormData, numbers)
 type FormInput = z.input<typeof schema>;
-type NumericField = Exclude<keyof FormInput, "date">;
+type NumericField = Exclude<keyof FormInput, "date" | "weight">;
 
 type FieldProps = {
   label: string;
@@ -140,16 +160,18 @@ export const MeasurementModal = ({
   onSave,
   initialData,
   lastMeasurement,
+  weightEntries,
 }: Props) => {
   const {
     register,
     handleSubmit,
     reset,
     setValue,
-    formState: { errors, isSubmitting },
+    watch,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { date: todayLocal() },
+    defaultValues: { date: todayLocal(), weight: "" },
   });
   const titleId = useId();
   // Only when adding — while editing, the latest is often the same record
@@ -162,6 +184,17 @@ export const MeasurementModal = ({
     setValue(field, String(value), { shouldValidate: true, shouldDirty: true });
   };
 
+  const selectedDate = watch("date");
+  const weightByDay = useMemo(
+    () =>
+      new Map(
+        weightEntries.map((entry) => [entry.date.slice(0, 10), entry.weight]),
+      ),
+    [weightEntries],
+  );
+  const existingWeight = weightByDay.get(selectedDate);
+  const lastWeight = weightEntries.at(-1)?.weight;
+
   useEffect(() => {
     if (!open) return;
     if (initialData) {
@@ -171,14 +204,31 @@ export const MeasurementModal = ({
         hips: String(initialData.hips),
         arm: String(initialData.arm),
         thigh: initialData.thigh != null ? String(initialData.thigh) : "",
+        weight: "",
       });
     } else {
-      reset({ date: todayLocal() });
+      reset({ date: todayLocal(), weight: "" });
     }
   }, [initialData, open, reset]);
 
-  const onSubmit = async (data: MeasurementFormData) => {
-    await onSave(data);
+  // Declared after the reset effect so it runs after it: shows the weigh-in already
+  // logged for the chosen day, unless the user typed their own value
+  const weightTouched = Boolean(dirtyFields.weight);
+  useEffect(() => {
+    if (!open || weightTouched) return;
+    setValue(
+      "weight",
+      existingWeight !== undefined ? String(existingWeight) : "",
+    );
+  }, [open, existingWeight, weightTouched, setValue]);
+
+  const onSubmit = async ({
+    weight,
+    ...measurement
+  }: z.output<typeof schema>) => {
+    // Skip the weigh-in request when the day already has exactly this weight
+    const weightChanged = weight !== undefined && weight !== existingWeight;
+    await onSave(measurement, weightChanged ? weight : undefined);
     onClose();
   };
 
@@ -228,6 +278,28 @@ export const MeasurementModal = ({
             </span>
           </div>
         )}
+
+        <div className="flex flex-col gap-1">
+          <NumberField
+            {...register("weight")}
+            label="Waga (opcjonalnie)"
+            unit="kg"
+            error={errors.weight?.message}
+            lastValue={existingWeight === undefined ? lastWeight : undefined}
+            onUseLastValue={() =>
+              lastWeight !== undefined &&
+              setValue("weight", String(lastWeight), {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+            }
+          />
+          <span className="font-mono text-[11px] text-ink-muted">
+            {existingWeight !== undefined
+              ? "Ważenie z tego dnia — zmień, jeśli chcesz je poprawić."
+              : "Zapisze się jako ważenie z tego dnia."}
+          </span>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <NumberField
